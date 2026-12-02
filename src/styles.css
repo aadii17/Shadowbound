@@ -276,3 +276,21 @@ body.dragging .canvas-wrap canvas { cursor: grabbing; }
 .lock-ind.lost .lock-reticle span { border-color: #b9b0c0; filter: none; }
 .lock-ind.lost .lock-arrow { border-left-color: #b9b0c0; filter: none; opacity: 0.7; }
 @keyframes lock-spin { from { rotate: 0deg; } to { rotate: 90deg; } }
+/* ---- combat (Phase 04) ---- */
+.weapon-slots { position: fixed; right: 28px; bottom: 132px; display: flex; gap: 6px; align-items: center; pointer-events: none; }
+.wslot { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; padding: 4px 9px; border-radius: 8px; background: rgba(20, 14, 28, 0.55); color: rgba(255, 255, 255, 0.55); border: 1px solid rgba(255, 255, 255, 0.15); }
+.wslot.on { color: #fff; border-color: #8f7bff; background: rgba(60, 40, 110, 0.7); box-shadow: 0 0 10px rgba(143, 123, 255, 0.5); }
+.guard-meter { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; opacity: 0.7; pointer-events: none; }
+.guard-meter.on { opacity: 1; }
+.guard-meter span { font-size: 0.62rem; font-weight: 900; letter-spacing: 0.14em; color: #d8e6ff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); }
+.guard-track { width: 200px; height: 8px; border-radius: 6px; background: rgba(20, 14, 28, 0.6); border: 1px solid rgba(255, 255, 255, 0.25); overflow: hidden; }
+.guard-fill { height: 100%; background: linear-gradient(90deg, #ffd24a, #ff7a3a); transition: width 0.08s linear; }
+.guard-meter.broken span { color: #ff7a3a; }
+.counter-chip { position: fixed; left: 50%; top: 58%; transform: translateX(-50%); font-size: 0.75rem; font-weight: 900; letter-spacing: 0.18em; color: #8ff7ff; text-shadow: 0 0 10px rgba(79, 224, 255, 0.9); animation: counter-pulse 0.5s ease-in-out infinite alternate; pointer-events: none; }
+@keyframes counter-pulse { from { opacity: 0.55; } to { opacity: 1; } }
+.combo-count { position: fixed; right: 40px; top: 42%; text-align: right; color: #fff; font-weight: 900; letter-spacing: 0.08em; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); animation: combo-pop 0.18s ease-out; pointer-events: none; }
+.combo-count b { font-size: 2.4rem; color: #ffe066; margin-right: 4px; }
+.combo-count small { display: block; font-size: 0.7rem; opacity: 0.8; }
+@keyframes combo-pop { from { transform: scale(1.35); } to { transform: scale(1); } }
+.combat-msg { position: fixed; left: 50%; top: 34%; transform: translateX(-50%); font-size: 1.6rem; font-weight: 900; letter-spacing: 0.22em; color: #fff; text-shadow: 0 0 14px rgba(143, 123, 255, 0.95), 0 2px 4px rgba(0, 0, 0, 0.6); animation: msg-in 1.1s ease-out forwards; pointer-events: none; white-space: nowrap; }
+@keyframes msg-in { 0% { opacity: 0; transform: translateX(-50%) scale(1.4); } 12% { opacity: 1; transform: translateX(-50%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%) translateY(-12px); } }

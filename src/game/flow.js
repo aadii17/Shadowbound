@@ -10,6 +10,8 @@ import { clearFx } from './fx'
 import { input } from './input'
 import { resetLockOn } from './camera/lockOn'
 import { cameraFx } from './camera/cameraFx'
+import { resetCombat } from './combat/CombatController'
+import { combo } from './combat/targets'
 import { R, northAt, projectTangent, surfDist } from './math'
 
 export function checkpointPos(key) {
@@ -36,6 +38,7 @@ export function resetPlayerState() {
   p.energy = p.maxEnergy
   resetLockOn()
   cameraFx.reset()
+  resetCombat()
 }
 
 export function respawn() {
@@ -124,7 +127,16 @@ export function updateHudFast() {
       echo: p.echo,
       cd,
       holding: !!p.holding,
-      charging: p.action === 'charge' ? Math.min(1, p.chargeT / 0.55) : 0,
+      charging: p.action === 'charge' ? Math.min(1, p.chargeT / (p.chargeMax || 0.55)) : 0,
+      weapon: p.weaponSlot,
+      posture: p.posture,
+      postureMax: p.postureMax,
+      guarding: p.guarding,
+      guardBroken: p.action === 'guardBreak',
+      counter: p.counterT > 0,
+      combo: combo.count,
+      comboDmg: combo.damage,
+      combatMsg: combo.msgT > 0 ? combo.lastMsg : '',
       tkTarget: !!G.aim.tkTarget,
       flying: p.mode === 'flight',
       flight: p.flightEnergy,

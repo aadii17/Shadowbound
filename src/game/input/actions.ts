@@ -120,6 +120,9 @@ export const actions = {
   },
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+if (import.meta.env && import.meta.env.DEV) (window as any).__actions = actions
+
 /** "KeyF" → "F", "ShiftLeft" → "Shift" … for prompts and the controls screen */
 export function keyLabel(code: string) {
   if (code.startsWith('MouseMiddle')) return 'MMB'

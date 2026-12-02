@@ -41,9 +41,10 @@ function groundVelocity(p: P, dt: number, intent: MoveIntent, t: MovementTuning)
   let target = intent.sprintHeld && intent.wishLen > 0.1 ? t.sprint : t.walk
   if (p.inWater) target *= t.waterMul
   let accel = p.grounded ? t.groundAccel : t.airAccel
-  if (p.action === 'attack') target = 1.2
+  if (p.action === 'attack') target = p.attackMove ?? 1.2
   if (p.action === 'charge') target = 2.0
-  if (p.action === 'spin') target = 3
+  if (p.guarding) target = Math.min(target, 2)
+  if (p.action === 'guardBreak') target = 0
   if (p.holding) target = Math.min(target, 4.2)
   if (p.hurtT > 0) {
     target = 0
@@ -59,7 +60,7 @@ function groundVelocity(p: P, dt: number, intent: MoveIntent, t: MovementTuning)
 
   // ---- jump, coyote time, input buffer, double jump ----
   if (!intent.blocked && intent.jumpPressed) p.jumpBuf = t.jumpBuffer
-  const canAct = p.action !== 'dodge' && p.hurtT <= 0
+  const canAct = p.action !== 'dodge' && p.hurtT <= 0 && p.action !== 'guardBreak'
   if (p.jumpBuf > 0 && canAct) {
     const onGround = p.grounded || p.airT < t.coyoteTime
     if (onGround && p.jumpsUsed === 0) {
@@ -80,14 +81,14 @@ function groundVelocity(p: P, dt: number, intent: MoveIntent, t: MovementTuning)
       burst(feet, { count: 10, color: '#d8ccff', speed: 3, life: 0.4, size: 0.12, upBias: -0.3, grav: 0 })
     }
   }
-  if (!p.grounded) p.vUp -= t.gravity * dt
+  if (!p.grounded) p.vUp -= t.gravity * (p.gravityScale ?? 1) * dt
   p.vUp = Math.max(p.vUp, -t.maxFall)
 }
 
 function updateFacing(p: P, dt: number, t: MovementTuning, aimDir: THREE.Vector3) {
   if (p.castT > 0 || p.holding) {
     p.facing.lerp(aimDir, 1 - Math.exp(-14 * dt))
-  } else if (p.action === 'attack' || p.action === 'charge' || p.action === 'spin') {
+  } else if (p.action === 'attack' || p.action === 'charge' || p.guarding) {
     /* facing set by melee lock */
   } else if (p.vel.lengthSq() > 0.5 && !p.dead) {
     _tmp.copy(p.vel).normalize()

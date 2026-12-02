@@ -8,6 +8,7 @@ import { damagePlayer, damageEnemy } from '../combat'
 import { burst } from '../fx'
 import { buildingPush } from '../city'
 import { sfxVar } from '../audio'
+import { enemyHittable, updateBody } from '../combat/targets'
 
 const _v = new THREE.Vector3()
 const _t = new THREE.Vector3()
@@ -119,7 +120,8 @@ export function updateEnemies(dt) {
       e.deathT += dt
       if (e.arena && e.deathT > 1.6) list.splice(i, 1)
       else if (!e.arena && e.deathT > 75 && e.home.distanceTo(p.pos) > 32) {
-        Object.assign(e, { dead: false, hp: e.maxHp, state: 'idle', spawnT: 0, aggro: false, burnT: 0 })
+        Object.assign(e, { dead: false, hp: e.maxHp, state: 'idle', spawnT: 0, aggro: false, burnT: 0, air: 0 })
+        if (e.cb) Object.assign(e.cb, { air: 0, vUp: 0, juggle: 0, staggerT: 0, downT: 0, brokenT: 0, posture: 0 })
         e.pos.copy(e.home)
       }
       continue
@@ -130,6 +132,14 @@ export function updateEnemies(dt) {
     }
     const up = _up.copy(e.pos).normalize()
     e.hitT = Math.max(0, e.hitT - dt)
+    // combat body: launch / juggle / stagger / knockdown / posture break (combat/targets.ts)
+    const cb = enemyHittable(e).body
+    const disabled = updateBody(cb, dt, e.pos)
+    e.air = cb.air
+    if (disabled) {
+      e.hitT = Math.max(e.hitT, 0.05)
+      if (e.state === 'windup' || e.state === 'lunge') e.state = 'recover'
+    }
     e.attackCd = Math.max(0, e.attackCd - dt)
     // burning
     if (e.burnT > 0) {
@@ -248,7 +258,7 @@ function updateThornling(e, dt, dist, dirP) {
       e.vel.copy(e.lunge).multiplyScalar(10)
       if (!e.attackHit && dist < 1.35) {
         e.attackHit = true
-        damagePlayer(e.def.dmg, e.pos, 7)
+        damagePlayer(e.def.dmg, e.pos, 7, e)
       }
       if (e.t <= 0) {
         e.state = 'recover'
@@ -300,7 +310,7 @@ function updateSpitter(e, dt, dist, dirP) {
           // root thrash
           burst(_t.copy(e.pos).addScaledVector(up, 0.3), { count: 18, color: '#7a5a3a', kind: 'solid', speed: 5, life: 0.5, size: 0.2, upBias: 0.2 })
           sfxVar('slam', 0.4)
-          if (dist < 2.8) damagePlayer(8, e.pos, 9)
+          if (dist < 2.8) damagePlayer(8, e.pos, 9, e)
           e.attackCd = 1.6
         } else {
           const start = _t.copy(e.pos).addScaledVector(up, 1.5).addScaledVector(e.facing, 0.6).clone()

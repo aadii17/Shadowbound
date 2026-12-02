@@ -59,6 +59,26 @@ export function makePlayer() {
     flightDashUp: 0,
     groundedFlightT: 0,
     snapOn: undefined,
+    // combat (combat/CombatController.ts)
+    weaponSlot: 'melee', // melee | ranged
+    attackId: '',
+    attackPose: '',
+    attackDur: 0.4,
+    attackActive: 0.1,
+    attackMove: undefined,
+    gravityScale: 1,
+    airAttacks: 0,
+    guarding: false,
+    guardT: 9,
+    posture: 0,
+    postureMax: 100,
+    postureCd: 0,
+    counterT: 0,
+    parryT: 0,
+    swapT: 0,
+    chargeMax: 0.55,
+    perfectUsed: false,
+    pendingJumpBoost: 0,
   }
 }
 

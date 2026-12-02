@@ -38,9 +38,19 @@ function makeProps() {
   tip.position.y = 0.655
   tip.scale.z = 0.35
   inner.add(guard, handle, bladeMesh, tip)
+  // energy bow (ranged slot): glowing limbs along the grip axis plus a string
+  const bowMat = new THREE.MeshStandardMaterial({ color: '#c9f9ff', emissive: '#4fe0ff', emissiveIntensity: 1.6, toneMapped: false })
+  const bow = new THREE.Group()
+  const limbs = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.012, 6, 28, Math.PI * 0.8), bowMat)
+  limbs.rotation.set(0, Math.PI / 2, Math.PI * 0.6)
+  limbs.position.y = -0.22
+  const string = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.003, 0.55), bowMat)
+  string.position.y = -0.12
+  bow.add(limbs, string)
+  bow.visible = false
   const artifact = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), artifactMat)
   artifact.scale.set(0.022, 0.022, 0.012)
-  return { sword, artifact, blade, artifactMat }
+  return { sword, artifact, blade, artifactMat, bow, bowMat }
 }
 
 let _props = null
@@ -147,40 +157,123 @@ export default function Player() {
       armLz = 0.15
       torsoY = 0.25
     }
-    if (p.action === 'attack') {
-      const k = Math.min(1, p.actionT / (p.combo === 2 ? 0.5 : 0.36))
-      const e = 1 - Math.pow(1 - k, 3)
-      if (p.combo === 0) {
-        armRx = -1.3
-        armRz = -1.3 + e * 2.4
-        torsoY = 0.7 - e * 1.3
-      } else if (p.combo === 1) {
-        armRx = -1.3
-        armRz = 1.1 - e * 2.4
-        torsoY = -0.6 + e * 1.2
-      } else {
-        armRx = -2.8 + e * 3.4
-        armRz = -0.2
-        torsoX = -0.25 + e * 0.6
-        foreRx = -0.1
-      }
-      swordGlow = 1 - k
+    // ---- combat poses (attack timing comes from combat/attacks.config.ts) ----
+    const ranged = p.weaponSlot === 'ranged'
+    if (p.guarding) {
+      armRx = -1.25
+      armRz = 0.95
+      foreRx = -0.95
+      armLx = -0.7
+      armLz = 0.5
+      torsoX = 0.12
+      hipsY -= 0.08
+      kneeBias = 0.4
     }
-    if (p.action === 'charge') {
-      armRx = -0.6
-      armRz = -1.6
-      torsoY = 0.9
-      foreRx = -0.6
-      swordGlow = Math.min(1.5, p.chargeT / 0.55) * (0.8 + 0.2 * Math.sin(t * 30))
-      hipsY -= 0.12
+    if (p.parryT > 0) {
+      const k = 1 - p.parryT / 0.25
+      armRx = -1.7
+      armRz = 1.4 - k * 1.8
+      swordGlow = 1.5 * (1 - k)
+    }
+    if (p.action === 'guardBreak') {
+      torsoX = -0.4
+      headX = -0.35
+      armLz = 1.0
+      armRz = -1.0
+      hipsY -= 0.1
       kneeBias = 0.5
     }
-    if (p.action === 'spin') {
-      const k = p.actionT / 0.5
-      modelRy = k * Math.PI * 2
-      armRx = -1.5
-      armRz = -1.5
-      swordGlow = 1.6 * (1 - k)
+    if (p.action === 'attack') {
+      const a = Math.max(0.05, p.attackActive)
+      // wind up through startup, swing through the active frames, hold during recovery
+      const sw = Math.min(1, Math.max(0, (p.actionT - a * 0.55) / (a * 0.45 + 0.08)))
+      const e = 1 - Math.pow(1 - sw, 3)
+      const k = Math.min(1, p.actionT / Math.max(0.05, p.attackDur))
+      switch (p.attackPose) {
+        case 'slashR':
+          armRx = -1.3
+          armRz = -1.3 + e * 2.4
+          torsoY = 0.7 - e * 1.3
+          break
+        case 'slashL':
+          armRx = -1.3
+          armRz = 1.1 - e * 2.4
+          torsoY = -0.6 + e * 1.2
+          break
+        case 'overhead':
+          armRx = -2.8 + e * 3.4
+          armRz = -0.2
+          torsoX = -0.25 + e * 0.6
+          foreRx = -0.1
+          break
+        case 'thrust':
+          armRx = -0.4 - e * 1.2
+          armRz = -0.3
+          foreRx = -0.9 + e * 0.85
+          torsoY = 0.5 - e * 0.7
+          torsoX = 0.1 + e * 0.15
+          legLx = -0.5 * e
+          legRx = 0.4 * e
+          break
+        case 'rising':
+          armRx = 0.6 - e * 3.4
+          armRz = -0.25
+          torsoX = 0.25 - e * 0.5
+          headX = -e * 0.2
+          hipsY -= (1 - e) * 0.18
+          kneeBias = 0.1 + (1 - e) * 0.5
+          break
+        case 'slam':
+          if (p.vUp < -5) {
+            armRx = -2.9
+            torsoX = -0.15
+            legLx = -0.9
+            legRx = -0.6
+            kneeBias = 0.9
+          } else {
+            armRx = -2.9 + e * 3.6
+            torsoX = -0.3 + e * 0.8
+            hipsY -= e * 0.25
+            kneeBias = 0.4 + e * 0.6
+          }
+          break
+        case 'spin':
+          modelRy = Math.min(1, p.actionT / (p.attackDur * 0.8)) * Math.PI * 2
+          armRx = -1.5
+          armRz = -1.5
+          break
+        case 'bow':
+        case 'bowPower': {
+          // bow arm out front, drawing hand pulls back then snaps on release
+          const draw = 1 - e
+          armRx = -1.5
+          armRz = -0.15
+          foreRx = -0.05
+          armLx = -1.45
+          armLz = 0.35 + draw * 0.35
+          torsoY = 0.55 + (p.attackPose === 'bowPower' ? 0.2 : 0)
+          torsoX = p.attackPose === 'bowPower' ? -0.08 : 0.02
+          break
+        }
+      }
+      swordGlow = ranged ? 0 : 1 - k
+    }
+    if (p.action === 'charge') {
+      if (ranged) {
+        armRx = -1.5
+        armRz = -0.15
+        armLx = -1.45
+        armLz = 0.75
+        torsoY = 0.65
+      } else {
+        armRx = -0.6
+        armRz = -1.6
+        torsoY = 0.9
+        foreRx = -0.6
+        hipsY -= 0.12
+        kneeBias = 0.5
+      }
+      swordGlow = Math.min(1.5, p.chargeT / (p.chargeMax || 0.55)) * (0.8 + 0.2 * Math.sin(t * 30))
     }
     if (p.action === 'dodge') {
       const k = p.actionT / 0.42
@@ -279,6 +372,15 @@ export default function Player() {
     const shut = p.dead || p.hurtT > 0 || fs.blinking > 0
     for (const e of rig.eyes) e.scale.y = D(e.scale.y, shut ? 0.12 : 1, 40, dt)
 
+    // weapon slot: katana or energy bow in the same hand
+    if (props.sword.parent && props.bow.parent !== props.sword.parent) {
+      props.sword.parent.add(props.bow)
+      props.bow.position.copy(props.sword.position)
+      props.bow.quaternion.copy(props.sword.quaternion)
+    }
+    props.sword.visible = p.weaponSlot !== 'ranged'
+    props.bow.visible = p.weaponSlot === 'ranged'
+    props.bowMat.emissiveIntensity = 1.4 + (p.action === 'charge' ? Math.min(2.5, (p.chargeT / (p.chargeMax || 0.6)) * 2.5) : 0)
     // sword glow + artifact tinted by the equipped power
     props.blade.emissiveIntensity = swordGlow * 2.2
     const col = st.equipped ? POWERS[st.equipped].color : '#9ff7ff'

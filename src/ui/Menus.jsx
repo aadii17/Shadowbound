@@ -1,3 +1,4 @@
+import { timeFx } from '../game/combat/timeScale'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { useGame } from '../game/store'
@@ -19,6 +20,7 @@ function resetWorldState() {
   G.slashes.length = 0
   G.dmgEvents.length = 0
   G.hitstop = 0
+  timeFx.clear()
   G.frozenT = 0
   G.cam.blend = 0
   clearFx()
@@ -37,8 +39,14 @@ const CONTROLS = [
   ['Shift (flying)', 'Hold: boost · tap: aerial dash'],
   ['Shift (hold)', 'Run'],
   ['Shift (tap) / C', 'Dodge roll'],
-  ['Click / J', 'Sword combo (snaps to nearby foes)'],
-  ['Hold click / J', 'Charged spin attack'],
+  ['Click / J', 'Light attack: 4-hit chain (bow: quick shot)'],
+  ['L / hold click', 'Heavy attack; hold longer to charge (spin / power shot)'],
+  ['Light ×2, then heavy', 'Launcher: then Space to jump after it and attack in the air'],
+  ['Heavy in the air', 'Ground slam'],
+  ['G (hold)', 'Guard · press just before a hit to parry'],
+  ['Dodge just before a hit', 'Perfect dodge: slow-mo + counter'],
+  ['Tab', 'Swap katana / energy bow (during a combo: swap-cancel)'],
+  ['` (backquote)', 'Show hitboxes (debug)'],
   ['Right Click / K', 'Use power where you face (auto-aims)'],
   ['Q / 1–4', 'Switch power'],
   ['R', 'Echo Burst (when charged)'],
@@ -49,7 +57,8 @@ const CONTROLS = [
   ['Z / X, arrows', 'Turn camera with keys'],
   ['Mouse Wheel', 'Zoom (or push / pull a held object)'],
   ['Esc', 'Pause menu'],
-  ['Gamepad', 'Left stick move · right stick look · A jump · B dodge · RB fly · LB descend · R3 lock-on · L3 Echo Burst'],
+  ['M', 'Map'],
+  ['Gamepad', 'Left stick move · right stick look · A jump · B dodge · X light · Y heavy · LB guard / descend · RB fly · R3 lock-on · L3 Echo Burst · d-pad ← swap, → interact'],
 ]
 
 export function ControlsPanel() {

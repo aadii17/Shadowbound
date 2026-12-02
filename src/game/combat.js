@@ -5,6 +5,7 @@ import { burst, ring } from './fx'
 import { sfx, sfxVar } from './audio'
 import { useGame } from './store'
 import { projectTangent } from './math'
+import { resolveIncoming } from './combat/CombatController'
 
 const _v = new THREE.Vector3()
 const _up = new THREE.Vector3()
@@ -66,14 +67,36 @@ export function spawnPickup(kind, pos) {
   G.pickups.push({ id: uid(), kind, pos: pos.clone().addScaledVector(_up, 0.6), t: 0, vel: new THREE.Vector3() })
 }
 
-export function damagePlayer(amount, fromPos, knock = 6) {
+/** source (optional) is the attacking enemy, so a parry can stagger it */
+export function damagePlayer(amount, fromPos, knock = 6, source = null) {
   const p = G.player
-  if (p.dead || p.iframes > 0 || G.mode !== 'play' || p.victoryT > 0) return false
+  if (p.dead || G.mode !== 'play' || p.victoryT > 0) return false
   if (useGame.getState().dialog) return false
+  // perfect dodge, parry and guard (combat/CombatController.ts)
+  const r = resolveIncoming(amount, fromPos, source)
+  if (r.result === 'avoided') return false
+  if (r.result === 'blocked') {
+    p.hp -= r.amount
+    if (fromPos) {
+      _v.copy(p.pos).sub(fromPos)
+      projectTangent(_v, p.up)
+      if (_v.lengthSq() > 1e-4) p.vel.addScaledVector(_v.normalize(), knock * 0.3)
+    }
+    if (r.amount > 0) addDamageNumber(_v.copy(p.pos).addScaledVector(p.up, 1.4), r.amount, 'resist')
+    if (p.hp <= 0) {
+      p.hp = 0
+      p.dead = true
+      p.deadT = 0
+      p.action = 'none'
+    }
+    return true
+  }
+  amount = r.amount
   p.hp -= amount
   p.iframes = 0.75
   p.hurtT = 0.35
   if (p.action === 'attack' || p.action === 'charge' || p.action === 'cast') p.action = 'none'
+  p.guarding = false
   if (fromPos) {
     _v.copy(p.pos).sub(fromPos)
     projectTangent(_v, p.up)
@@ -97,6 +120,8 @@ export function damagePlayer(amount, fromPos, knock = 6) {
   }
   return true
 }
+
+if (import.meta.env && import.meta.env.DEV) window.__dmgPlayer = damagePlayer
 
 /** melee sweep in front of the player */
 export function meleeSweep(range, cosArc, dmg, element, knock, radial = false) {

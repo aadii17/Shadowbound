@@ -282,6 +282,44 @@ function ChargeMeter() {
   )
 }
 
+/** weapon slots, guard / posture meter, combo counter and combat call-outs (Phase 04) */
+function CombatHud() {
+  const hud = useGame((s) => s.hud)
+  const weapon = hud.weapon || 'melee'
+  const posture = hud.posture || 0
+  const max = hud.postureMax || 100
+  const showGuard = hud.guarding || posture > 0.5 || hud.guardBroken
+  return (
+    <>
+      <div className="weapon-slots">
+        <div className={`wslot ${weapon === 'melee' ? 'on' : ''}`}>Katana</div>
+        <div className={`wslot ${weapon === 'ranged' ? 'on' : ''}`}>Energy Bow</div>
+        <kbd>Tab</kbd>
+      </div>
+      {showGuard && (
+        <div className={`guard-meter ${hud.guarding ? 'on' : ''} ${hud.guardBroken ? 'broken' : ''}`}>
+          <span>{hud.guardBroken ? 'GUARD BROKEN' : 'GUARD'}</span>
+          <div className="guard-track">
+            <div className="guard-fill" style={{ width: Math.min(100, (posture / max) * 100) + '%' }} />
+          </div>
+        </div>
+      )}
+      {hud.counter && <div className="counter-chip">COUNTER READY</div>}
+      {hud.combo > 1 && (
+        <div className="combo-count" key={hud.combo}>
+          <b>{hud.combo}</b> HITS
+          <small>{hud.comboDmg} dmg</small>
+        </div>
+      )}
+      {hud.combatMsg && (
+        <div className="combat-msg" key={hud.combatMsg}>
+          {hud.combatMsg}
+        </div>
+      )}
+    </>
+  )
+}
+
 import LockIndicator from './LockIndicator'
 
 export default function HUD() {
@@ -296,6 +334,7 @@ export default function HUD() {
       <BossBar />
       <BossTitle />
       <ChargeMeter />
+      <CombatHud />
       <Prompt />
       <Toasts />
     </div>

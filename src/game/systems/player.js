@@ -3,7 +3,8 @@ import { G } from '../world'
 import { input } from '../input'
 import { useGame } from '../store'
 import { projectTangent, clamp, damp } from '../math'
-import { meleeSweep, echoBurst } from '../combat'
+import { echoBurst } from '../combat'
+import { updateCombat, combatAllows, cancelAttackFor } from '../combat/CombatController'
 import { sfx, sfxVar } from '../audio'
 import { burst } from '../fx'
 import { updatePowers } from './powers'
@@ -80,30 +81,6 @@ function updateAim() {
 }
 const _bossPos = new THREE.Vector3()
 
-/** nearest living enemy close in front: used to snap melee swings */
-function meleeLockDir(out) {
-  const p = G.player
-  const ref = p.vel.lengthSq() > 1 ? _tmp.copy(p.vel).normalize() : _tmp.copy(G.cam.viewF)
-  projectTangent(ref, p.up).normalize()
-  let best = null
-  let bd = 1e9
-  const test = (pos, r) => {
-    _tmp2.copy(pos).sub(p.pos)
-    projectTangent(_tmp2, p.up)
-    const d = _tmp2.length() - r
-    if (d > 3.2) return
-    const dot = _tmp2.dot(ref) / Math.max(0.01, _tmp2.length())
-    if (dot < 0.1 && d > 0.6) return
-    if (d < bd) {
-      bd = d
-      best = _tmp2.clone().normalize()
-    }
-  }
-  for (const e of G.enemies) if (!e.dead) test(e.pos, e.radius)
-  if (G.boss && G.boss.active) test(G.boss.frame.toWorld(0, 0, 0, _bossPos), 2.3)
-  if (best) return out.copy(best)
-  return out.copy(ref)
-}
 function nearestInteract() {
   const p = G.player
   let best = null
@@ -170,8 +147,10 @@ export function updatePlayer(dt) {
     if (actions.pressed('potion')) st.usePotion()
 
     // ---- dodge ----
-    if (dodgeReq && p.dodgeCd <= 0 && p.action !== 'dodge' && p.hurtT <= 0) {
+    if (dodgeReq && p.dodgeCd <= 0 && p.action !== 'dodge' && p.hurtT <= 0 && combatAllows('dodge')) {
+      cancelAttackFor('dodge')
       p.action = 'dodge'
+      p.perfectUsed = false
       p.actionT = 0
       p.dodgeDir.copy(wishLen > 0.1 ? _wish : p.facing)
       p.facing.copy(p.dodgeDir)
@@ -181,37 +160,7 @@ export function updatePlayer(dt) {
       burst(_tmp.copy(p.pos).addScaledVector(p.up, -0.7), { count: 8, color: '#e8dcc0', kind: 'solid', speed: 2, life: 0.5, size: 0.18, grav: 1 })
     }
 
-    // ---- melee: click = combo, hold still = charge, drag = camera ----
-    const holdingTk = !!p.holding
-    const attackReq = (input.mouse.tap[0] && !holdingTk) || (actions.pressed('attack') && !holdingTk)
-    if (attackReq) {
-      if (p.action === 'none' || (p.action === 'attack' && p.actionT > 0.2)) {
-        p.combo = p.action === 'attack' || p.comboWindow > 0 ? (p.combo + 1) % 3 : 0
-        p.action = 'attack'
-        p.actionT = 0
-        p.attackHit = false
-        meleeLockDir(p.facing)
-        p.vel.addScaledVector(p.facing, p.combo === 2 ? 5 : 3)
-        sfxVar(p.combo === 2 ? 'swingHeavy' : 'swing', 0.55)
-      }
-    }
-    const charging = (!holdingTk && input.holdingStill(0, 300)) || (actions.held('attack') && p.lmbHeld > 0.3)
-    if (actions.held('attack')) p.lmbHeld += dt
-    else if (!input.mouse.buttons[0]) p.lmbHeld = 0
-    if (charging && (p.action === 'none' || (p.action === 'attack' && p.actionT > 0.3))) {
-      p.action = 'charge'
-      p.chargeT = 0
-    }
-    const releasedCharge = input.mouse.up[0] || actions.released('attack')
-    if (p.action === 'charge' && (releasedCharge || (!input.mouse.buttons[0] && !actions.held('attack')))) {
-      if (p.chargeT >= 0.55) {
-        p.action = 'spin'
-        p.actionT = 0
-        p.attackHit = false
-        sfx('swingHeavy', 0.8, 0.8)
-      } else p.action = 'none'
-    }
-    if (p.action === 'charge' && input.mouse.drag[0] >= 7) p.action = 'none'
+    // melee / ranged attacks, guard, weapon swap: combat/CombatController.ts (updateCombat below)
     // ---- special ----
     // Echo Burst lives on the brief's ultimate key; that key raises a held object instead
     if (actions.pressed('special') && !p.holding) {
@@ -237,45 +186,18 @@ export function updatePlayer(dt) {
 
   if (!blocked) updatePowers(dt)
 
-  // ---- action progression ----
-  if (p.action === 'attack') {
-    p.actionT += dt
-    const dur = p.combo === 2 ? 0.5 : 0.36
-    const hitAt = p.combo === 2 ? 0.2 : 0.11
-    if (!p.attackHit && p.actionT >= hitAt) {
-      p.attackHit = true
-      const blade = 1 + st.upgrades.blade * 0.2
-      const dmg = (p.combo === 2 ? 20 : 12) * blade
-      meleeSweep(p.combo === 2 ? 2.7 : 2.4, 0.3, dmg, 'melee', p.combo === 2 ? 7 : 4)
-      G.slashes.push({ pos: p.pos.clone(), up: p.up.clone(), facing: p.facing.clone(), t: 0, combo: p.combo })
-    }
-    if (p.actionT >= dur) {
-      p.action = 'none'
-      p.comboWindow = 0.3
-      if (p.combo === 2) p.comboWindow = 0
-    }
-  } else if (p.action === 'charge') {
-    p.chargeT += dt
-    meleeLockDir(_tmp2)
-    p.facing.lerp(_tmp2, 1 - Math.exp(-10 * dt)).normalize()
-    if (p.chargeT > 0.55 && Math.random() < dt * 30)
-      burst(_tmp.copy(p.pos).addScaledVector(p.up, 0.2), { count: 1, color: '#bff8ff', speed: 1.5, life: 0.4, size: 0.12, grav: -2 })
-  } else if (p.action === 'spin') {
-    p.actionT += dt
-    if (!p.attackHit && p.actionT >= 0.12) {
-      p.attackHit = true
-      const blade = 1 + st.upgrades.blade * 0.2
-      meleeSweep(3.3, -1, 32 * blade, 'melee', 9, true)
-      G.slashes.push({ pos: p.pos.clone(), up: p.up.clone(), facing: p.facing.clone(), t: 0, combo: 3 })
-      burst(_tmp.copy(p.pos), { count: 24, color: '#bff8ff', speed: 7, life: 0.4, size: 0.14, upBias: 0 })
-    }
-    if (p.actionT >= 0.5) p.action = 'none'
-  } else if (p.action === 'dodge') {
+  // ---- combat (frame-timed attacks from combat/attacks.config.ts) ----
+  updateCombat(dt, blocked, _wish, wishLen)
+  if (p.action === 'dodge') {
     p.actionT += dt
     if (p.actionT >= 0.42) p.action = 'none'
   }
 
   // ---- locomotion: ground + flight (player/MovementController.ts) ----
+  // jumping out of an attack needs an open cancel window (a launcher's jump follows the enemy up)
+  let jumpOk = !blocked && actions.pressed('jump')
+  if (jumpOk && !combatAllows('jump')) jumpOk = false
+  else if (jumpOk && (p.action === 'attack' || p.action === 'charge' || p.guarding)) cancelAttackFor('jump')
   updateMovement(
     dt,
     {
@@ -283,7 +205,7 @@ export function updatePlayer(dt) {
       wishLen,
       sprintHeld: sprinting || (flying && p.shiftT >= tune.tapTime),
       tap: flying && sprintTap,
-      jumpPressed: !blocked && actions.pressed('jump'),
+      jumpPressed: jumpOk,
       ascend: !blocked && actions.held('jump'),
       descend: !blocked && actions.held('descend') && !p.holding,
       flightToggle: !blocked && actions.pressed('flight'),
@@ -291,6 +213,10 @@ export function updatePlayer(dt) {
     },
     G.aim.dir
   )
+  if (p.pendingJumpBoost) {
+    if (p.vUp > 0) p.vUp = Math.max(p.vUp, p.pendingJumpBoost)
+    p.pendingJumpBoost = 0
+  }
 }
 
 // camera lives in game/camera/CameraRig.ts (Phase 03)

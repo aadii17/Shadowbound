@@ -11,7 +11,7 @@ export type Action =
   | 'interact' | 'cyclePower' | 'power1' | 'power2' | 'power3' | 'power4'
   | 'potion' | 'special' | 'attack' | 'usePower'
   | 'holdRaise' | 'holdLower' | 'camLeft' | 'camRight'
-  | 'lockOn' | 'targetPrev' | 'targetNext' | 'heavy' | 'ranged' | 'guard' | 'swapWeapon' | 'ultimate'
+  | 'lockOn' | 'targetPrev' | 'targetNext' | 'debugHitboxes' | 'heavy' | 'ranged' | 'guard' | 'swapWeapon' | 'ultimate'
 
 export type Context = 'world' | 'combat'
 export type BindingMap = Partial<Record<Action, string[]>>
@@ -44,6 +44,11 @@ export const DEFAULT_BINDINGS: Record<Context, BindingMap> = {
     camLeft: ['KeyZ', 'ArrowLeft'],
     camRight: ['KeyX', 'ArrowRight'],
     // lock-on (Q is power cycling in the open world); while locked Z / X switch target
+    // combat: J / click = light, L / hold click = heavy (hold to charge), G guard (tap just before a hit to parry)
+    heavy: ['KeyL'],
+    guard: ['KeyG'],
+    swapWeapon: ['Tab'],
+    debugHitboxes: ['Backquote'],
     lockOn: ['KeyT', 'MouseMiddleTap'],
     targetPrev: ['KeyZ', 'ArrowLeft'],
     targetNext: ['KeyX', 'ArrowRight'],
@@ -70,6 +75,9 @@ export const DEFAULT_BINDINGS: Record<Context, BindingMap> = {
     power4: ['Digit4'],
     ultimate: ['KeyR'],
     swapWeapon: ['Tab'],
+    attack: ['KeyJ'],
+    heavy: ['KeyL'],
+    debugHitboxes: ['Backquote'],
     camLeft: ['ArrowLeft'],
     camRight: ['ArrowRight'],
   },
@@ -80,8 +88,11 @@ export const GAMEPAD_BUTTONS: Partial<Record<Action, number[]>> = {
   jump: [0], // A / Cross
   dodge: [1], // B / Circle
   attack: [2], // X / Square
-  interact: [3], // Y / Triangle
-  descend: [4], // LB
+  heavy: [3], // Y / Triangle (hold to charge)
+  interact: [15], // d-pad right
+  swapWeapon: [14], // d-pad left
+  descend: [4], // LB (in flight)
+  guard: [4], // LB (on the ground)
   flight: [5], // RB
   sprint: [6], // LT
   usePower: [7], // RT

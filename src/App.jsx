@@ -28,7 +28,8 @@ export default function App() {
         sfx(st.paused ? 'uiBack' : 'ui', 0.5)
         input.clear()
       }
-      if (e.code === 'Tab' && st.screen === 'play') {
+      // M opens the map (Tab is weapon swap since Phase 04)
+      if (e.code === 'KeyM' && st.screen === 'play') {
         e.preventDefault()
         if (!st.paused) st.setPaused(true)
         useGame.setState({ pauseTab: 'map' })

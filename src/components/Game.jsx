@@ -16,7 +16,10 @@ import { updateParticles } from '../game/fx'
 import { updateHudFast, updateHudSlow } from '../game/flow'
 import { windUniforms } from './materials'
 import World from './World'
+import { timeFx } from '../game/combat/timeScale'
 import LockDummy, { DUMMY_ENABLED } from './debug/LockDummy'
+import TrainingDummy, { TRAINING_ENABLED } from './debug/TrainingDummy'
+import { HitboxDebug, Bolts } from './debug/CombatDebug'
 
 function GameLoop() {
   const { world, rapier } = useRapier()
@@ -51,10 +54,13 @@ function GameLoop() {
     windUniforms.uTime.value += dt
     const running = st.screen === 'play' && !st.paused
     G.mode = st.screen === 'menu' || st.screen === 'intro' ? 'menu' : 'play'
+    // hit-stop / slow-mo (combat/timeScale.ts); legacy G.hitstop requests are forwarded
     if (G.hitstop > 0) {
-      G.hitstop -= dt
-      dt *= 0.1
+      timeFx.hitstop(G.hitstop)
+      G.hitstop = 0
     }
+    G.timeScale = running ? timeFx.step(Math.min(delta, 0.1)) : 1
+    dt *= G.timeScale
     if (running || st.screen === 'dead' || st.screen === 'victory') {
       G.time += dt
       G.frozenT = Math.max(0, G.frozenT - dt)
@@ -127,6 +133,9 @@ export default function Game() {
             <GameLoop />
             <World key={worldKey} />
             {DUMMY_ENABLED && <LockDummy />}
+            {TRAINING_ENABLED && <TrainingDummy />}
+            <HitboxDebug />
+            <Bolts />
           </Physics>
         </Suspense>
         <Effects />

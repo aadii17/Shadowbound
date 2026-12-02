@@ -68,7 +68,7 @@ function Thornling({ e, m }) {
   useFrame((_, dt) => {
     if (!root.current) return
     _up.copy(e.pos).normalize()
-    root.current.position.copy(e.pos)
+    root.current.position.copy(e.pos).addScaledVector(_up, e.air || 0)
     quatFromUpForward(_up, e.facing, _q)
     root.current.quaternion.copy(_q)
     const t = e.anim
@@ -161,7 +161,7 @@ function Spitter({ e, m }) {
   useFrame(() => {
     if (!root.current) return
     _up.copy(e.pos).normalize()
-    root.current.position.copy(e.pos)
+    root.current.position.copy(e.pos).addScaledVector(_up, e.air || 0)
     quatFromUpForward(_up, e.facing, _q)
     root.current.quaternion.copy(_q)
     const t = e.anim
