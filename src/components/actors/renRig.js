@@ -4,6 +4,7 @@
 import * as THREE from 'three'
 import { createToonMaterial, renToonPreset } from '../../game/render/toonMaterial'
 import { addOutlines } from '../../game/render/outline'
+import { applyAnimeDetail } from './renAnime'
 
 const _qa = new THREE.Quaternion()
 const _qb = new THREE.Quaternion()
@@ -92,7 +93,10 @@ export function setupRen(scene, opts = {}) {
     h.add(opts.artifact)
   }
   const rig = { scene, bones, rest, eyes, outlines }
+  // anime detail pass: painted face, sculpted clump hair, earring (renAnime.js)
+  applyAnimeDetail(rig)
   scene.userData.renRig = rig
+  if (import.meta.env && import.meta.env.DEV) window.__renRig = rig
   return rig
 }
 

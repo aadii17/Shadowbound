@@ -25,6 +25,9 @@ const VIEWS = {
   close: { pos: [0.55, 1.72, 1.35], target: [0, 1.6, 0] },
   wide: { pos: [7.5, 4.2, 10.5], target: [0, 1.4, -2] },
   back: { pos: [-1.6, 1.6, -3.9], target: [0, 1.15, 0] },
+  face: { pos: [0, 1.64, 0.85], target: [0, 1.62, 0] },
+  profile: { pos: [0.85, 1.64, 0.1], target: [0, 1.62, 0] },
+  full: { pos: [0, 1.0, 3.2], target: [0, 0.95, 0] },
 }
 
 // environment materials: same toon model, a little less saturated than the character (brief §2.2)
@@ -290,7 +293,7 @@ function Ren({ pose, vfxLoop, swing }) {
       c.blinkT = 2 + Math.random() * 3
     }
     c.blink = Math.max(0, c.blink - dt)
-    for (const eye of rig.eyes) eye.scale.y = c.blink > 0 ? 0.12 : 1
+    rig.face?.setFrame(c.blink > 0 ? 'closed' : pose === 'slash' || pose === 'guard' || pose === 'bow' ? 'focus' : 'open')
   })
   return <primitive object={rig.scene} />
 }

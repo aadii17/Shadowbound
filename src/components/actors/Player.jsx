@@ -376,7 +376,9 @@ export default function Player() {
     }
     fs.blinking = Math.max(0, fs.blinking - dt)
     const shut = p.dead || p.hurtT > 0 || fs.blinking > 0
-    for (const e of rig.eyes) e.scale.y = D(e.scale.y, shut ? 0.12 : 1, 40, dt)
+    // painted face frames: closed on blink / hurt, narrowed while fighting
+    const focus = p.action === 'attack' || p.action === 'charge' || p.guarding || p.castT > 0
+    rig.face?.setFrame(shut ? 'closed' : focus ? 'focus' : 'open')
 
     // weapon slot: katana or energy bow in the same hand
     if (props.sword.parent && props.bow.parent !== props.sword.parent) {
