@@ -1,9 +1,6 @@
 import { Suspense, useEffect, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Physics, useRapier } from '@react-three/rapier'
-import { EffectComposer, Bloom, Vignette, ToneMapping, SMAA } from '@react-three/postprocessing'
-import { InkOutline } from './fx/InkOutline'
-import { ToneMappingMode } from 'postprocessing'
 import * as THREE from 'three'
 import { useGame } from '../game/store'
 import { G } from '../game/world'
@@ -16,6 +13,11 @@ import { updateParticles } from '../game/fx'
 import { updateHudFast, updateHudSlow } from '../game/flow'
 import { windUniforms } from './materials'
 import World from './World'
+import PostStack from './fx/PostStack'
+import PerfProbe from './fx/PerfProbe'
+import { SlashTrail, HitSparks, Shockwaves } from './fx/CombatVfx'
+import { tier, tierDpr } from '../game/render/quality.config'
+import { vfx } from '../game/render/vfx'
 import { timeFx } from '../game/combat/timeScale'
 import LockDummy, { DUMMY_ENABLED } from './debug/LockDummy'
 import TrainingDummy, { TRAINING_ENABLED } from './debug/TrainingDummy'
@@ -103,28 +105,27 @@ function GameLoop() {
 
 function Effects() {
   const quality = useGame((s) => s.settings.quality)
-  if (quality === 'low') return null
-  return (
-    <EffectComposer multisampling={0} enableNormalPass={quality === 'high'}>
-      <InkOutline thickness={quality === 'high' ? 1.15 : 1} strength={0.92} color="#23272d" />
-      <Bloom luminanceThreshold={0.95} luminanceSmoothing={0.15} intensity={0.55} mipmapBlur />
-      <Vignette eskil={false} offset={0.3} darkness={0.35} />
-      <ToneMapping mode={ToneMappingMode.NEUTRAL} />
-      <SMAA />
-    </EffectComposer>
-  )
+  const toneMap = useGame((s) => s.settings.toneMap || 'agx')
+  return <PostStack quality={quality} toneMap={toneMap} />
+}
+
+/** slash trail emits while the katana is mid-swing */
+const playerSwinging = () => {
+  const p = G.player
+  return p.action === 'attack' && p.weaponSlot !== 'ranged' && p.actionT < p.attackDur * 0.8
 }
 export default function Game() {
   const quality = useGame((s) => s.settings.quality)
+  vfx.particleScale = tier(quality).particles
   const worldKey = useGame((s) => s.worldKey)
   const paused = useGame((s) => s.paused || (s.screen !== 'play' && s.screen !== 'dead' && s.screen !== 'victory'))
   return (
     <div className="canvas-wrap" onMouseDown={onCanvasMouseDown} onWheel={onCanvasWheel} onContextMenu={(e) => e.preventDefault()}>
       <Canvas
-        shadows={quality !== 'low' ? 'percentage' : false}
-        dpr={quality === 'high' ? [1, 1.75] : [1, 1.25]}
+        shadows={tier(quality).shadows ? 'percentage' : false}
+        dpr={tierDpr(quality)}
         camera={{ fov: 38, near: 0.2, far: 1200, position: [190, 70, 0] }}
-        gl={{ antialias: quality === 'low', powerPreference: 'high-performance', toneMapping: quality === 'low' ? THREE.NeutralToneMapping : THREE.NoToneMapping }}
+        gl={{ antialias: quality === 'low', powerPreference: 'high-performance', toneMapping: THREE.NoToneMapping }}
       >
         <color attach="background" args={['#8fdccf']} />
         <fog attach="fog" args={['#b2e8dc', 60, 170]} />
@@ -136,9 +137,13 @@ export default function Game() {
             {TRAINING_ENABLED && <TrainingDummy />}
             <HitboxDebug />
             <Bolts />
+            <SlashTrail active={playerSwinging} />
+            <HitSparks />
+            <Shockwaves />
           </Physics>
         </Suspense>
         <Effects />
+        <PerfProbe />
       </Canvas>
     </div>
   )

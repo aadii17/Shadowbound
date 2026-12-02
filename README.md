@@ -35,6 +35,8 @@ npm run build    # production build in dist/
 
 Combat: J / click light chain, L / hold click heavy (hold longer to charge), light ×2 then heavy = launcher (jump to follow), attacks in the air juggle, heavy in the air slams. G guards (tap just before a hit to parry), dodge just before a hit for a perfect dodge, Tab swaps katana / energy bow. Open with `?training` for a training dummy and press the backquote key to show hitboxes (or open with `?hitboxes`). Attack data lives in `src/game/combat/attacks.config.ts`.
 
+Rendering (Phase 05): characters use a custom toon material (`src/game/render/toonMaterial.ts`: banded ramp, purple-navy shadow tint, rim light, hair angel ring) with inverted-hull outlines (`outline.ts`). The post stack and quality tiers live in `components/fx/PostStack.jsx` and `game/render/quality.config.ts` (High / Medium default / Low, in Settings, with an AgX / ACES switch). Press F3 for the performance overlay. Open `?lookdev` for the look-dev scene (night arena, Ren Arata, quality / tone-map / pose / view controls).
+
 Camera test target: open the game with `?dummy` (e.g. http://localhost:5174/?dummy) to spawn a pink capsule that drifts and teleports every 4 s: near, far, straight overhead, behind the camera, high to the side. Camera tunables live in `src/game/camera/camera.config.ts`; combat code can call `cameraFx.shake(0..1)` and `cameraFx.fovPunch(degrees, seconds)`.
 | E | Interact |
 | H | Healing draught |

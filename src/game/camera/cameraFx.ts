@@ -12,12 +12,21 @@ const state = {
   kick: 0,
   kickT: 0,
   kickDur: 0,
+  ca: 0,
 }
 
 export const cameraFx = {
   /** add trauma (0..1). Several small hits stack up to 1. */
   shake(amount: number) {
     state.trauma = Math.min(1, state.trauma + Math.max(0, amount))
+  },
+  /** big-hit impact: drives chromatic aberration in the High post stack (0..1) */
+  impact(amount: number) {
+    state.ca = Math.min(1, Math.max(state.ca, amount))
+  },
+  /** current chromatic-aberration strength 0..1 */
+  caAmount() {
+    return state.ca
   },
   /** temporary field-of-view kick in degrees (negative narrows) */
   fovPunch(degrees: number, duration = 0.25) {
@@ -36,6 +45,7 @@ export const cameraFx = {
     state.trauma = 0
     state.kick = 0
     state.kickDur = 0
+    state.ca = 0
   },
 }
 
@@ -62,6 +72,7 @@ export function sampleCameraFx(realDt: number, intensity: number, out: ShakeSamp
   state.t += realDt
   state.trauma = Math.max(0, state.trauma - s.decay * realDt)
   state.kickT += realDt
+  state.ca = Math.max(0, state.ca - realDt * 4)
   const k = state.trauma * state.trauma * intensity
   const ph = state.t * s.freq
   out.x = noise(ph, 1.3) * s.maxOffset * k

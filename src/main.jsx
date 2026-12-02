@@ -1,6 +1,18 @@
-import React from 'react'
+import React, { Suspense, lazy } from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
 import './styles.css'
 
-ReactDOM.createRoot(document.getElementById('root')).render(<App />)
+// ?lookdev opens the Phase 05 look-dev scene instead of the game (separate chunk)
+const LookDev = lazy(() => import('./lookdev/LookDev'))
+const lookdev = new URLSearchParams(window.location.search).has('lookdev')
+
+ReactDOM.createRoot(document.getElementById('root')).render(
+  lookdev ? (
+    <Suspense fallback={null}>
+      <LookDev />
+    </Suspense>
+  ) : (
+    <App />
+  )
+)

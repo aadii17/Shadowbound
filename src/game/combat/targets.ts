@@ -9,6 +9,7 @@ import { sfx, sfxVar } from '../audio'
 import { projectTangent } from '../math'
 import { cameraFx } from '../camera/cameraFx'
 import { timeFx } from './timeScale'
+import { vfx } from '../render/vfx'
 import { COMBAT, type AttackDef, type Reaction } from './attacks.config'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -237,7 +238,9 @@ export function resolveHit(h: Hittable, def: AttackDef, ctx: HitContext, contact
   sfxVar(absorbed ? 'hitWeak' : def.hitSfx, 0.7, 0.15)
   _u.copy(contact).normalize()
   burst(contact, { count: absorbed ? 6 : def.hitstop > 0.08 ? 22 : 12, color: absorbed ? '#d8d2c0' : '#fff2b3', color2: '#ffffff', speed: def.hitstop > 0.08 ? 9 : 6, life: 0.28, size: 0.11, upBias: 0.1, grav: 6 })
+  vfx.spark(contact, absorbed ? 0.6 : def.hitstop >= 0.08 ? 1.6 : 1, absorbed ? '#d8d2c0' : '#fff2b3')
   if (!absorbed && def.hitstop >= 0.08) ring(contact, _dir.copy(contact).sub(ctx.origin).normalize(), { radius: 1.1, dur: 0.18, color: '#fff2b3', width: 0.25 })
+  if (!absorbed && def.hitstop >= 0.1) cameraFx.impact(0.6)
   if (absorbed) return -1
 
   combo.count++
@@ -256,6 +259,8 @@ export function resolveHit(h: Hittable, def: AttackDef, ctx: HitContext, contact
     b.staggerT = Math.max(b.staggerT, COMBAT.postureBreakStun)
     if (reaction === 'flinch') reaction = 'stagger'
     combatMessage('POSTURE BREAK')
+    cameraFx.impact(1)
+    vfx.shockwave(_w.copy(contact), _u.copy(contact).normalize(), 2.6, '#ffd24a', 0.35)
     sfx('shieldBreak', 0.6, 1.2)
     timeFx.hitstop(0.12)
     cameraFx.shake(0.4)

@@ -13,6 +13,7 @@ import { projectTangent } from '../math'
 import { cameraFx } from '../camera/cameraFx'
 import { lock } from '../camera/lockOn'
 import { timeFx } from './timeScale'
+import { vfx } from '../render/vfx'
 import { ATTACKS, WEAPONS, LOADOUT, COMBAT, type AttackDef, type CancelInto, type WeaponDef } from './attacks.config'
 import { testHitbox, hitboxDebug, type AttackFrame } from './hitbox'
 import { hittables, resolveHit, combatMessage, enemyHittable, updateComboCounter, type Hittable, type HitContext } from './targets'
@@ -305,6 +306,8 @@ function stepAttack(dt: number) {
         ring(feet, p.up, { radius: 2.4, dur: 0.3, color: '#ffffff', width: 0.4 })
         burst(feet, { count: 26, color: '#efe4c8', kind: 'solid', speed: 7, life: 0.7, size: 0.22, grav: 10, upBias: 0.5 })
         sfx('slam', 0.8)
+        vfx.shockwave(feet, p.up, 5.5, '#b9a8ff', 0.5)
+        cameraFx.impact(0.8)
         cameraFx.shake(def.shake)
         if (def.fovPunch) cameraFx.fovPunch(def.fovPunch, 0.3)
       }
@@ -377,6 +380,8 @@ export function resolveIncoming(amount: number, fromPos: THREE.Vector3 | null, s
     ring(_v.copy(p.pos).addScaledVector(p.up, -0.6), p.up, { radius: 3.2, dur: 0.5, color: '#8ff7ff', width: 0.4 })
     burst(_v.copy(p.pos), { count: 18, color: '#8ff7ff', color2: '#ffffff', speed: 5, life: 0.5, size: 0.12, grav: 0 })
     sfx('echo', 0.45, 1.7)
+    vfx.shockwave(_v.copy(p.pos).addScaledVector(p.up, -0.8), p.up, 4, '#8ff7ff', 0.6)
+    cameraFx.impact(0.5)
     combatMessage('PERFECT DODGE')
     return { result: 'avoided', amount: 0 }
   }
@@ -397,6 +402,8 @@ export function resolveIncoming(amount: number, fromPos: THREE.Vector3 | null, s
         burst(spark, { count: 24, color: '#ffe066', color2: '#ffffff', speed: 9, life: 0.35, size: 0.12, grav: 4 })
         ring(spark, p.facing, { radius: 1.3, dur: 0.25, color: '#ffe066', width: 0.3 })
         sfx('hit', 0.9, 1.9)
+        vfx.spark(spark, 2.2, '#ffe066')
+        cameraFx.impact(0.9)
         sfx('shieldBreak', 0.4, 2)
         combatMessage('PARRY')
         if (source && source.pos && source.def) {

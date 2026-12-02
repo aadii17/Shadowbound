@@ -3,6 +3,8 @@ import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { RigidBody, CapsuleCollider } from '@react-three/rapier'
 import * as THREE from 'three'
+import { vfx } from '../../game/render/vfx'
+import { tier } from '../../game/render/quality.config'
 import { G } from '../../game/world'
 import { useGame } from '../../game/store'
 import { quatFromUpForward } from '../../game/math'
@@ -41,11 +43,12 @@ function makeProps() {
   // energy bow (ranged slot): glowing limbs along the grip axis plus a string
   const bowMat = new THREE.MeshStandardMaterial({ color: '#c9f9ff', emissive: '#4fe0ff', emissiveIntensity: 1.6, toneMapped: false })
   const bow = new THREE.Group()
-  const limbs = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.012, 6, 28, Math.PI * 0.8), bowMat)
-  limbs.rotation.set(0, Math.PI / 2, Math.PI * 0.6)
-  limbs.position.y = -0.22
-  const string = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.003, 0.55), bowMat)
-  string.position.y = -0.12
+  // limbs run along the grip axis (+Z, like the blade) and bow out along +X toward the target
+  const limbCurve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(-0.02, 0, -0.38), new THREE.Vector3(0.2, 0, 0), new THREE.Vector3(-0.02, 0, 0.38))
+  const limbs = new THREE.Mesh(new THREE.TubeGeometry(limbCurve, 24, 0.012, 6, false), bowMat)
+  const string = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0025, 0.76, 4), bowMat)
+  string.rotation.x = Math.PI / 2
+  string.position.x = -0.02
   bow.add(limbs, string)
   bow.visible = false
   const artifact = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), artifactMat)
@@ -54,7 +57,8 @@ function makeProps() {
 }
 
 let _props = null
-const getProps = () => _props || (_props = makeProps())
+/** sword / bow / artifact props (shared with the look-dev scene) */
+export const getProps = () => _props || (_props = makeProps())
 
 export default function Player() {
   const body = useRef()
@@ -73,6 +77,7 @@ export default function Player() {
   const faceState = useRef({ blinkT: 2.5, blinking: 0 })
   const sway = useRef({ v: 0, x: 0 })
 
+  const blob = tier(useGame((s) => s.settings.quality)).blobShadows
   const gltf = useGLTF(MODEL_URL)
   const props = getProps()
   const rig = useMemo(() => setupRen(gltf.scene, { sword: props.sword, artifact: props.artifact }), [gltf, props])
@@ -160,11 +165,12 @@ export default function Player() {
     // ---- combat poses (attack timing comes from combat/attacks.config.ts) ----
     const ranged = p.weaponSlot === 'ranged'
     if (p.guarding) {
-      armRx = -1.25
-      armRz = 0.95
-      foreRx = -0.95
-      armLx = -0.7
-      armLz = 0.5
+      // sword held across the body
+      armRx = -0.75
+      armRz = 0.45
+      foreRx = -1.35
+      armLx = -0.6
+      armLz = 0.45
       torsoX = 0.12
       hipsY -= 0.08
       kneeBias = 0.4
@@ -397,6 +403,13 @@ export default function Player() {
         <CapsuleCollider args={[0.45, 0.36]} />
       </RigidBody>
       <group ref={root}>
+        {blob && (
+          // Low tier: blob shadow instead of a shadow map
+          <mesh rotation-x={-Math.PI / 2} position={[0, 0.03, 0]} renderOrder={1}>
+            <circleGeometry args={[0.48, 20]} />
+            <meshBasicMaterial color="#120e22" transparent opacity={0.4} depthWrite={false} />
+          </mesh>
+        )}
         <group ref={model}>
           <primitive object={rig.scene} />
           {/* invisible driver joints */}

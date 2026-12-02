@@ -2,7 +2,8 @@
 // toon materials, bone lookup with rest poses, blinkable eyes,
 // and hand attachments (sword + artifact glow).
 import * as THREE from 'three'
-import { RAMP } from '../materials'
+import { createToonMaterial, renToonPreset } from '../../game/render/toonMaterial'
+import { addOutlines } from '../../game/render/outline'
 
 const _qa = new THREE.Quaternion()
 const _qb = new THREE.Quaternion()
@@ -13,12 +14,12 @@ const GLOW = { M_violet: 0.5, M_hair_violet: 0.35, M_eye_hi: 1.2, M_iris: 0.25 }
 
 function toonify(src) {
   const name = src.name || ''
-  const m = new THREE.MeshToonMaterial({ color: src.color ? src.color.clone() : new THREE.Color('#888'), gradientMap: RAMP, name })
+  // Phase 05: banded toon with tinted shadows, rim light and a hair angel ring (game/render/toonMaterial.ts)
+  const m = createToonMaterial(renToonPreset(name, src))
   if (GLOW[name] !== undefined) {
     m.emissive = src.color.clone()
     m.emissiveIntensity = GLOW[name]
   }
-  if (name === 'M_metal') m.color.offsetHSL(0, 0, 0.08)
   return m
 }
 
@@ -73,9 +74,13 @@ export function setupRen(scene, opts = {}) {
     const mesh = new THREE.Mesh(geo, sm.material)
     const holder = attach(head, c, rest.head.world)
     holder.add(mesh)
+    mesh.userData.noOutline = true
     eyes.push(mesh)
     sm.visible = false
   }
+
+  // inverted-hull ink outlines on the body and hair (eyes and props excluded)
+  const outlines = addOutlines(scene, { exclude: /eye/i })
 
   // hand attachments, offsets given in model space (character faces +Z, +X = his left)
   if (opts.sword && bones.hand_L) {
@@ -86,7 +91,7 @@ export function setupRen(scene, opts = {}) {
     const h = attach(bones.hand_R, worldPoint(bones.hand_R, new THREE.Vector3(-0.01, -0.06, 0.03)), rest.hand_R.world)
     h.add(opts.artifact)
   }
-  const rig = { scene, bones, rest, eyes }
+  const rig = { scene, bones, rest, eyes, outlines }
   scene.userData.renRig = rig
   return rig
 }

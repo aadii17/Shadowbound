@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { G } from '../../game/world'
 import { useGame } from '../../game/store'
 import { skyState } from './Sky'
+import { tier } from '../../game/render/quality.config'
 
 const _sun = new THREE.Vector3()
 const _c = new THREE.Vector3()
@@ -42,7 +43,8 @@ export default function Lighting() {
     }
     if (hemi.current) hemi.current.position.copy(up.lerp(new THREE.Vector3(0, 1, 0), 1 - e))
   })
-  const mapSize = quality === 'high' ? 2048 : 1024
+  const T = tier(quality)
+  const mapSize = T.shadowMapSize
   return (
     <>
       <hemisphereLight ref={hemi} args={['#d8fff6', '#8a9a90', 1.25]} />
@@ -51,7 +53,7 @@ export default function Lighting() {
         ref={dir}
         color="#fff0d8"
         intensity={2.2}
-        castShadow={quality !== 'low'}
+        castShadow={T.shadows}
         shadow-mapSize={[mapSize, mapSize]}
         shadow-bias={-0.0004}
         shadow-normalBias={0.045}

@@ -58,6 +58,7 @@ const CONTROLS = [
   ['Mouse Wheel', 'Zoom (or push / pull a held object)'],
   ['Esc', 'Pause menu'],
   ['M', 'Map'],
+  ['F3', 'Performance overlay (fps, draw calls, triangles, memory)'],
   ['Gamepad', 'Left stick move · right stick look · A jump · B dodge · X light · Y heavy · LB guard / descend · RB fly · R3 lock-on · L3 Echo Burst · d-pad ← swap, → interact'],
 ]
 
@@ -98,6 +99,16 @@ export function SettingsPanel() {
           {['low', 'medium', 'high'].map((q) => (
             <button key={q} className={s.quality === q ? 'on' : ''} onClick={() => (click(), set('quality', q))}>
               {q}
+            </button>
+          ))}
+        </div>
+      </label>
+      <label className="set-row">
+        <span>Tone mapping</span>
+        <div className="seg">
+          {['agx', 'aces'].map((v) => (
+            <button key={v} className={(s.toneMap || 'agx') === v ? 'on' : ''} onClick={() => (click(), set('toneMap', v))}>
+              {v.toUpperCase()}
             </button>
           ))}
         </div>

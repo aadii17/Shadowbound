@@ -1,5 +1,6 @@
 // Particle pools (rendered by components/fx/Particles.jsx)
 import * as THREE from 'three'
+import { vfx } from './render/vfx'
 
 function makePool(n) {
   const arr = []
@@ -48,7 +49,9 @@ export function burst(pos, opts = {}) {
   const c2 = color2 ? new THREE.Color(color2) : c1
   if (up) _up.copy(up)
   else _up.copy(pos).normalize()
-  for (let i = 0; i < count; i++) {
+  // quality tier scales particle counts (render/quality.config.ts)
+  const n = Math.max(1, Math.round(count * vfx.particleScale))
+  for (let i = 0; i < n; i++) {
     const p = spawn(pool)
     p.pos.copy(pos)
     p.pos.x += (Math.random() - 0.5) * jitter * 2
