@@ -282,11 +282,14 @@ function ChargeMeter() {
   )
 }
 
+import LockIndicator from './LockIndicator'
+
 export default function HUD() {
   return (
     <div className="hud">
       <HurtVignette />
       <DamageNumbers />
+      <LockIndicator />
       <Stats />
       <Compass />
       <Abilities />

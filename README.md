@@ -31,6 +31,9 @@ npm run build    # production build in dist/
 | Right click / K | Use power where you face (auto-aims the most centred target) |
 | Q, 1–4 | Switch power |
 | R | Echo Burst |
+| T / middle click | Lock on (again to release) · Z / X or a mouse flick switches target |
+
+Camera test target: open the game with `?dummy` (e.g. http://localhost:5174/?dummy) to spawn a pink capsule that drifts and teleports every 4 s: near, far, straight overhead, behind the camera, high to the side. Camera tunables live in `src/game/camera/camera.config.ts`; combat code can call `cameraFx.shake(0..1)` and `cameraFx.fovPunch(degrees, seconds)`.
 | E | Interact |
 | H | Healing draught |
 | Wheel | Zoom (or push / pull a held object). R / V raise or lower it |

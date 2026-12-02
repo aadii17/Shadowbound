@@ -44,10 +44,12 @@ const CONTROLS = [
   ['R', 'Echo Burst (when charged)'],
   ['E', 'Interact'],
   ['H', 'Drink healing draught'],
+  ['T / Middle click', 'Lock on to the nearest target · again to release'],
+  ['Z / X (locked)', 'Switch target · or flick the mouse while dragging'],
   ['Z / X, arrows', 'Turn camera with keys'],
   ['Mouse Wheel', 'Zoom (or push / pull a held object)'],
   ['Esc', 'Pause menu'],
-  ['Gamepad', 'Left stick move · right stick look · A jump · B dodge · RB fly · LB descend'],
+  ['Gamepad', 'Left stick move · right stick look · A jump · B dodge · RB fly · LB descend · R3 lock-on · L3 Echo Burst'],
 ]
 
 export function ControlsPanel() {
@@ -80,6 +82,7 @@ export function SettingsPanel() {
       <Slider k="music" label="Music" />
       <Slider k="sfx" label="Sound effects" />
       <Slider k="camSpeed" label="Camera rotate speed" min={0.3} max={2} step={0.1} />
+      <Slider k="shakeIntensity" label="Shake & FOV kick intensity" min={0} max={1.5} step={0.1} />
       <label className="set-row">
         <span>Graphics quality</span>
         <div className="seg">

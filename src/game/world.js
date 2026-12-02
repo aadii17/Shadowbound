@@ -1,3 +1,4 @@
+import { cameraFx } from './camera/cameraFx'
 // Mutable, non-reactive game world shared by systems and render components.
 import * as THREE from 'three'
 
@@ -71,7 +72,6 @@ export const G = {
     yaw: 0,
     dist: 5.2,
     pitch: 0.2,
-    shake: 0,
     blend: 0,
     right: new THREE.Vector3(1, 0, 0),
     viewF: new THREE.Vector3(0, 0, 1),
@@ -112,8 +112,9 @@ export function addDamageNumber(pos, amount, kind = 'normal') {
   if (G.dmgEvents.length > 40) G.dmgEvents.shift()
 }
 
+/** legacy helper; see camera/cameraFx.ts for shake + FOV punch */
 export function shake(amount) {
-  G.cam.shake = Math.min(1.2, G.cam.shake + amount)
+  cameraFx.shake(amount * 0.8)
 }
 
 export function register(list, item) {

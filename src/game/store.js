@@ -28,9 +28,9 @@ export const defaultProgress = () => ({
 
 const loadSettings = () => {
   try {
-    return { master: 0.8, music: 0.55, sfx: 0.8, quality: 'high', camSpeed: 1, shake: true, bindings: {}, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }
+    return { master: 0.8, music: 0.55, sfx: 0.8, quality: 'high', camSpeed: 1, shake: true, shakeIntensity: 1, bindings: {}, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }
   } catch {
-    return { master: 0.8, music: 0.55, sfx: 0.8, quality: 'high', camSpeed: 1, shake: true, bindings: {} }
+    return { master: 0.8, music: 0.55, sfx: 0.8, quality: 'high', camSpeed: 1, shake: true, shakeIntensity: 1, bindings: {} }
   }
 }
 

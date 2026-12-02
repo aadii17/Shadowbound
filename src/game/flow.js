@@ -8,6 +8,8 @@ import { placePlayer } from './systems/player'
 import { playMusic, hum } from './audio'
 import { clearFx } from './fx'
 import { input } from './input'
+import { resetLockOn } from './camera/lockOn'
+import { cameraFx } from './camera/cameraFx'
 import { R, northAt, projectTangent, surfDist } from './math'
 
 export function checkpointPos(key) {
@@ -32,6 +34,8 @@ export function resetPlayerState() {
   Object.assign(p, fresh, keep)
   p.hp = p.maxHp
   p.energy = p.maxEnergy
+  resetLockOn()
+  cameraFx.reset()
 }
 
 export function respawn() {

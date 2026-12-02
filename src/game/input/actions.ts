@@ -38,6 +38,21 @@ function dz(v: number) {
   return Math.abs(v) < GAMEPAD_DEADZONE ? 0 : (v - Math.sign(v) * GAMEPAD_DEADZONE) / (1 - GAMEPAD_DEADZONE)
 }
 
+// mouse pseudo-codes, so mouse buttons can be bound like keys
+function codeHeld(c: string) {
+  if (c === 'MouseMiddle' || c === 'MouseMiddleTap') return input.mouse.buttons[1]
+  return input.held(c)
+}
+function codePressed(c: string) {
+  if (c === 'MouseMiddleTap') return input.mouse.tap[1]
+  if (c === 'MouseMiddle') return input.mouse.down[1]
+  return input.pressed(c)
+}
+function codeReleased(c: string) {
+  if (c === 'MouseMiddle' || c === 'MouseMiddleTap') return input.mouse.up[1]
+  return input.released(c)
+}
+
 function padHeld(a: Action, list = pad.cur) {
   const ids = GAMEPAD_BUTTONS[a]
   return !!ids && ids.some((i) => list[i])
@@ -65,15 +80,15 @@ export const actions = {
   },
   held(a: Action) {
     const codes = bindings()[a]
-    return (!!codes && codes.some((c) => input.held(c))) || padHeld(a)
+    return (!!codes && codes.some(codeHeld)) || padHeld(a)
   },
   pressed(a: Action) {
     const codes = bindings()[a]
-    return (!!codes && codes.some((c) => input.pressed(c))) || (padHeld(a) && !padHeld(a, pad.prev))
+    return (!!codes && codes.some(codePressed)) || (padHeld(a) && !padHeld(a, pad.prev))
   },
   released(a: Action) {
     const codes = bindings()[a]
-    return (!!codes && codes.some((c) => input.released(c))) || (!padHeld(a) && padHeld(a, pad.prev))
+    return (!!codes && codes.some(codeReleased)) || (!padHeld(a) && padHeld(a, pad.prev))
   },
   /** movement intent in camera space: x = right, y = forward, length ≤ 1 */
   move() {
@@ -107,6 +122,7 @@ export const actions = {
 
 /** "KeyF" → "F", "ShiftLeft" → "Shift" … for prompts and the controls screen */
 export function keyLabel(code: string) {
+  if (code.startsWith('MouseMiddle')) return 'MMB'
   return code
     .replace(/^Key/, '')
     .replace(/^Digit/, '')

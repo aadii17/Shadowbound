@@ -1,4 +1,5 @@
-// Rebindable action map (brief §9). Keys are KeyboardEvent.code values.
+// Rebindable action map (brief §9). Keys are KeyboardEvent.code values, plus the
+// pseudo-codes MouseMiddleTap / MouseMiddle (see actions.ts).
 // Players' overrides live in settings.bindings and are merged over these.
 //
 // Contexts: 'world' is the open-world map (preserves the existing controls),
@@ -10,7 +11,7 @@ export type Action =
   | 'interact' | 'cyclePower' | 'power1' | 'power2' | 'power3' | 'power4'
   | 'potion' | 'special' | 'attack' | 'usePower'
   | 'holdRaise' | 'holdLower' | 'camLeft' | 'camRight'
-  | 'lockOn' | 'heavy' | 'ranged' | 'guard' | 'swapWeapon' | 'ultimate'
+  | 'lockOn' | 'targetPrev' | 'targetNext' | 'heavy' | 'ranged' | 'guard' | 'swapWeapon' | 'ultimate'
 
 export type Context = 'world' | 'combat'
 export type BindingMap = Partial<Record<Action, string[]>>
@@ -42,6 +43,10 @@ export const DEFAULT_BINDINGS: Record<Context, BindingMap> = {
     holdLower: ['KeyV'],
     camLeft: ['KeyZ', 'ArrowLeft'],
     camRight: ['KeyX', 'ArrowRight'],
+    // lock-on (Q is power cycling in the open world); while locked Z / X switch target
+    lockOn: ['KeyT', 'MouseMiddleTap'],
+    targetPrev: ['KeyZ', 'ArrowLeft'],
+    targetNext: ['KeyX', 'ArrowRight'],
   },
   // Brief §9 table, used inside arenas from Phase 06 on.
   combat: {
@@ -53,7 +58,9 @@ export const DEFAULT_BINDINGS: Record<Context, BindingMap> = {
     descend: ['KeyV'],
     sprint: ['ShiftLeft', 'ShiftRight'],
     flight: ['KeyF'],
-    lockOn: ['KeyQ'],
+    lockOn: ['KeyQ', 'MouseMiddleTap'],
+    targetPrev: ['ArrowLeft'],
+    targetNext: ['ArrowRight'],
     ranged: ['KeyE'],
     guard: ['KeyC', 'AltLeft'],
     dodge: ['KeyG'],
@@ -78,7 +85,8 @@ export const GAMEPAD_BUTTONS: Partial<Record<Action, number[]>> = {
   flight: [5], // RB
   sprint: [6], // LT
   usePower: [7], // RT
-  special: [11], // R3
+  special: [10], // L3
+  lockOn: [11], // R3 (flick the right stick to switch target)
   cyclePower: [12], // d-pad up
   potion: [13], // d-pad down
 }

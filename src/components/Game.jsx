@@ -16,6 +16,7 @@ import { updateParticles } from '../game/fx'
 import { updateHudFast, updateHudSlow } from '../game/flow'
 import { windUniforms } from './materials'
 import World from './World'
+import LockDummy, { DUMMY_ENABLED } from './debug/LockDummy'
 
 function GameLoop() {
   const { world, rapier } = useRapier()
@@ -125,6 +126,7 @@ export default function Game() {
           <Physics gravity={[0, 0, 0]} timeStep="vary" paused={paused}>
             <GameLoop />
             <World key={worldKey} />
+            {DUMMY_ENABLED && <LockDummy />}
           </Physics>
         </Suspense>
         <Effects />
