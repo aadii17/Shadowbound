@@ -4,8 +4,8 @@ You are a senior gameplay engineer and technical artist working on SHADOWBOUND,
 a single-player, open-world anime action game built with React + Three.js
 (React Three Fiber where the repo already uses it).
 
-Design source of truth: docs/design/Shadowbound_Master_Brief.pdf (or .md).
-Reference images live in docs/design/ (REF-01 … REF-07, see brief Section 4).
+Design source of truth: reference/Shadowbound_Master_Brief.pdf (or .md).
+Reference images live in reference/ (REF-01 … REF-07, see brief Section 4).
 Authority order: written brief > reference image index > text printed on sheets.
 
 ## Hard rules

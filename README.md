@@ -1,0 +1,73 @@
+# Shadowbound
+
+Single-player, open-world anime action game (React + Three.js / React Three Fiber).
+
+- **`reference/`**: the design source of truth. It holds the master brief (`Shadowbound_Master_Brief.md` / `.pdf` / `.docx`), the seven concept images REF-01 to REF-07 under the file names the brief uses, and the original Claude Code pack zip.
+- **`CLAUDE.md`**: project rules for Claude Code (brief Prompt 0).
+- **Code at the root**: the existing globe-shaped world the brief builds on. It is a playable chapter on a tiny planet town with movement, camera, combat, puzzles, a boss, progression and saving, documented below. The Shadowbound phases (brief Section 20) are added around it without rebuilding the world.
+
+---
+# Echobound: Chapter I, Midori Ward
+
+An anime-styled 3D action-adventure set in a modern Japanese town that wraps a tiny planet. It has cel shading, ink outlines and a painted sky. Gravity, the camera and the player all follow the planet's surface.
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm run build    # production build in dist/
+```
+
+## Controls (Messenger-style)
+| Input | Action |
+|---|---|
+| WASD | Move (relative to the camera) |
+| Click + drag | Look around (the camera also swings back behind you while you walk) |
+| Space | Jump |
+| Shift (hold) / Shift (tap) or C | Run / Dodge roll |
+| Click / J | Sword combo (snaps to nearby foes) |
+| Hold click / J | Charged spin attack |
+| Right click / K | Use power where you face (auto-aims the most centred target) |
+| Q, 1–4 | Switch power |
+| F | Echo Burst |
+| E | Interact |
+| H | Healing draught |
+| Wheel | Zoom (or push / pull a held object). R / V raise or lower it |
+| Z / X, arrow keys | Turn the camera |
+| Esc / Tab | Pause menu / map |
+
+## Chapter I walkthrough (spoilers)
+1. **Old Shrine Park**: touch the shrine to awaken **Telekinesis**.
+2. **Sunken Warehouse**: standing on the plate opens the shutter only while you stand there. Lift a stone block onto the plate with Telekinesis. Inside is the **Fire** shrine. Carry the inner block to the high ledge and use it as a step to reach a chest and a fragment.
+3. **Lantern Court**: light the lanterns with Fire in order of stone rings, from 1 to 4.
+4. **Mirror Crossing**: burn the thorns covering the sun lamp, then turn the mirrors with E so the beam reaches the receptor. The floor grooves show the path. The caged mirror can only be turned with Telekinesis (right click).
+5. **Heartroot Shrine**: all three seals open the Warden's Door. To defeat the **Root Guardian**:
+   - Burn its three anchors with Fire.
+   - Hurl a Heartstone at it with Telekinesis to crack its bark.
+   - Strike the exposed heart.
+
+   It has three phases. Jump over its sweeps and root waves, dodge the spike circles, and use Echo Burst to interrupt its attacks.
+
+Optional content: 5 Ancient Fragments (each gives +1 Echo Point), 5 chests, 6 lore inscriptions, Heartblooms (max HP), Thorn Alley and Canal Falls.
+
+## Architecture
+```
+src/game/            pure game logic (no React)
+  math.js            sphere math, frames on the planet surface
+  terrain.js         height function, planet mesh + collider generation
+  layout.js          sites, street network, canals, enemy camps, checkpoints
+  city.js            deterministic town generator: buildings, poles + wires, street props, overpass
+  world.js           mutable world registry (G) shared by systems
+  store.js           Zustand store: progression, UI state, save/load
+  data.js            powers, upgrades, lore, enemy definitions
+  audio.js           procedural SFX + music synthesised into WAV, played via Howler
+  fx.js, combat.js, flow.js, input.js
+  systems/           player controller, powers, enemies, boss
+src/components/      React Three Fiber scene (world, sites, puzzles, arena, actors, fx)
+src/ui/              DOM HUD and menus
+```
+Stack: React, Vite, Three.js, React Three Fiber, Drei, Zustand, Rapier (`@react-three/rapier`), Howler.js and postprocessing (bloom, SMAA). Rendering uses toon materials (`MeshToonMaterial` with a 3-step ramp), crisp shadows and a custom screen-space ink-outline effect (`components/fx/InkOutline.jsx`, depth and normal edges). All art is procedural geometry and all audio is synthesised at runtime, so there are no external assets.
+
+The player uses Rapier's kinematic character controller, with its "up" vector re-aimed at the planet centre every frame. Dynamic objects get radial gravity impulses.
+
+## Expanding
+Frost and Blink are already in the HUD and data as sealed powers. New regions plug in as new `SITES` / `CAMPS` in `layout.js` plus site components. The distant Ember, Frost and Void planets are visible in the sky as teasers.
