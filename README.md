@@ -22,13 +22,15 @@ npm run build    # production build in dist/
 |---|---|
 | WASD | Move (relative to the camera) |
 | Click + drag | Look around (the camera also swings back behind you while you walk) |
-| Space | Jump |
-| Shift (hold) / Shift (tap) or C | Run / Dodge roll |
+| Space | Jump · double jump in the air · ascend while flying |
+| F | Take off / land (flight energy refills on the ground) |
+| V | Descend while flying |
+| Shift (hold) / Shift (tap) or C | Run / Dodge roll · in flight: boost / aerial dash |
 | Click / J | Sword combo (snaps to nearby foes) |
 | Hold click / J | Charged spin attack |
 | Right click / K | Use power where you face (auto-aims the most centred target) |
 | Q, 1–4 | Switch power |
-| F | Echo Burst |
+| R | Echo Burst |
 | E | Interact |
 | H | Healing draught |
 | Wheel | Zoom (or push / pull a held object). R / V raise or lower it |

@@ -37,6 +37,11 @@ function Stats() {
       <div className="bars">
         <Bar value={hud.hp} max={hud.maxHp} kind="hp" label="" />
         <Bar value={hud.energy} max={hud.maxEnergy} kind="en" label="" />
+        {(hud.flying || (hud.flight ?? 100) < (hud.flightMax ?? 100) - 0.5) && (
+          <div className={`flight-meter ${hud.flying ? 'on' : ''}`} title="Flight energy (F to fly)">
+            <Bar value={hud.flight ?? 100} max={hud.flightMax ?? 100} kind="fl" label="" />
+          </div>
+        )}
         <div className="sub-row">
           <span className="xp-text">
             XP {xp} / {next}
@@ -73,13 +78,13 @@ function Abilities() {
           )
         })}
       </div>
-      <div className={`echo-orb ${echo >= 100 ? 'ready' : ''}`} title="Echo Burst (F)">
+      <div className={`echo-orb ${echo >= 100 ? 'ready' : ''}`} title="Echo Burst (R)">
         <div className="echo-fill" style={{ height: echo + '%' }} />
         <PowerIcon name="echo" size={26} />
-        <span className="slot-key">F</span>
+        <span className="slot-key">R</span>
       </div>
       <div className="hint-line">
-        <kbd>Drag</kbd> look · <kbd>RMB</kbd> power · <kbd>Q</kbd> switch {hud.holding ? <> · <kbd>LMB</kbd> throw · <kbd>Wheel</kbd> distance · <kbd>R/V</kbd> height</> : null}
+        <kbd>Drag</kbd> look · <kbd>RMB</kbd> power · <kbd>Q</kbd> switch · <kbd>F</kbd> {hud.flying ? <>land · <kbd>Space/V</kbd> up/down · tap <kbd>Shift</kbd> dash</> : 'fly'} {hud.holding ? <> · <kbd>LMB</kbd> throw · <kbd>Wheel</kbd> distance · <kbd>R/V</kbd> height</> : null}
       </div>
     </div>
   )

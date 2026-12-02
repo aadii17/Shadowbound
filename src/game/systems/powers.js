@@ -7,6 +7,7 @@ import { heightAt } from '../terrain'
 import { sfx, sfxVar, hum } from '../audio'
 import { burst, emit } from '../fx'
 import { damageEnemy, damagePlayer } from '../combat'
+import { actions } from '../input/actions'
 
 const _v = new THREE.Vector3()
 const _v2 = new THREE.Vector3()
@@ -154,8 +155,8 @@ export function updatePowers(dt) {
   const p = G.player
   const st = useGame.getState()
   const eq = st.equipped
-  const rmbDown = input.mouse.down[2] || input.pressed('KeyK')
-  const rmbHeld = input.mouse.buttons[2] || input.held('KeyK')
+  const rmbDown = input.mouse.down[2] || actions.pressed('usePower')
+  const rmbHeld = input.mouse.buttons[2] || actions.held('usePower')
 
   // telekinesis target highlight
   G.aim.tkTarget = eq === 'telekinesis' && !p.holding ? findTkTarget() : null
@@ -191,9 +192,9 @@ export function updatePowers(dt) {
       p.energy -= drain * dt
       p.energyDelay = 0.6
       if (input.mouse.wheel) G.aim.holdDist = clamp((G.aim.holdDist || 3.6) - input.mouse.wheel * 0.006, 2, tkReach())
-      if (input.anyHeld('KeyR')) G.aim.holdH = clamp((G.aim.holdH || 1.8) + dt * 2, 0.8, 4.2)
-      if (input.anyHeld('KeyV')) G.aim.holdH = clamp((G.aim.holdH || 1.8) - dt * 2, 0.8, 4.2)
-      if (input.mouse.down[0] || input.pressed('KeyJ')) releaseTk(true)
+      if (actions.held('holdRaise')) G.aim.holdH = clamp((G.aim.holdH || 1.8) + dt * 2, 0.8, 4.2)
+      if (actions.held('holdLower')) G.aim.holdH = clamp((G.aim.holdH || 1.8) - dt * 2, 0.8, 4.2)
+      if (input.mouse.down[0] || actions.pressed('attack')) releaseTk(true)
       else if (!rmbHeld || p.energy <= 0 || p.dead) {
         if (p.energy <= 0) st.toast('Your grip falters', 'Out of energy.', 'locked')
         releaseTk(false)

@@ -28,9 +28,9 @@ export const defaultProgress = () => ({
 
 const loadSettings = () => {
   try {
-    return { master: 0.8, music: 0.55, sfx: 0.8, quality: 'high', camSpeed: 1, shake: true, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }
+    return { master: 0.8, music: 0.55, sfx: 0.8, quality: 'high', camSpeed: 1, shake: true, bindings: {}, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }
   } catch {
-    return { master: 0.8, music: 0.55, sfx: 0.8, quality: 'high', camSpeed: 1, shake: true }
+    return { master: 0.8, music: 0.55, sfx: 0.8, quality: 'high', camSpeed: 1, shake: true, bindings: {} }
   }
 }
 
@@ -238,6 +238,12 @@ export const useGame = create((set, get) => ({
   },
   setMenuOverlay(menuOverlay) {
     set({ menuOverlay })
+  },
+  /** rebind one action in a context, e.g. setBinding('world', 'flight', ['KeyG']) */
+  setBinding(context, action, codes) {
+    const prev = get().settings.bindings || {}
+    const bindings = { ...prev, [context]: { ...(prev[context] || {}), [action]: codes } }
+    get().setSetting('bindings', bindings)
   },
   setSetting(k, v) {
     const settings = { ...get().settings, [k]: v }

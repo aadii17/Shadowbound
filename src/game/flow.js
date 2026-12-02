@@ -122,6 +122,9 @@ export function updateHudFast() {
       holding: !!p.holding,
       charging: p.action === 'charge' ? Math.min(1, p.chargeT / 0.55) : 0,
       tkTarget: !!G.aim.tkTarget,
+      flying: p.mode === 'flight',
+      flight: p.flightEnergy,
+      flightMax: p.flightEnergyMax,
     },
   })
   if (p.dead && p.deadT > 2 && st.screen === 'play') useGame.setState({ screen: 'dead' })

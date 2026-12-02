@@ -111,7 +111,22 @@ export default function Player() {
       torsoX = 0.08 + run * 0.18
       kneeBias = 0.15 + run * 0.25
     }
-    if (!p.grounded) {
+    if (p.mode === 'flight') {
+      // flight: legs trail with bent knees, arms swept back, lean into travel speed
+      const fl = Math.min(1, sp / 17)
+      const dashing = p.flightDashT > 0
+      legLx = 0.25 + fl * 0.35 + Math.sin(t * 2.2) * 0.06
+      legRx = 0.45 + fl * 0.3 - Math.sin(t * 2.2) * 0.06
+      armLx = 0.25 + fl * 0.5
+      armRx = 0.2 + fl * 0.5
+      armLz = 0.55 - fl * 0.3
+      armRz = -0.55 + fl * 0.3
+      torsoX = 0.05 + fl * 0.35
+      modelRx = (dashing ? 0.9 : fl * 0.55) - Math.max(-0.3, Math.min(0.3, p.vUp * 0.04))
+      kneeBias = 0.35 + fl * 0.25
+      hipsY = 0.95 + Math.sin(t * 2.2) * 0.04
+      headX = -fl * 0.25
+    } else if (!p.grounded) {
       const rising = p.vUp > 0
       legLx = rising ? -0.9 : -0.35
       legRx = rising ? 0.3 : 0.25
@@ -217,7 +232,7 @@ export default function Player() {
     head.current.rotation.x = D(head.current.rotation.x, headX, 10, dt)
     hips.current.position.y = D(hips.current.position.y, hipsY, 16, dt)
     hips.current.userData.knee = D(hips.current.userData.knee || 0, kneeBias, 12, dt)
-    model.current.rotation.x = p.action === 'dodge' || p.dead ? modelRx : D(model.current.rotation.x, 0, 14, dt)
+    model.current.rotation.x = p.action === 'dodge' || p.dead ? modelRx : D(model.current.rotation.x, p.mode === 'flight' ? modelRx : 0, p.flightDashT > 0 ? 20 : 8, dt)
     model.current.rotation.y = modelRy
     model.current.position.y = p.action === 'dodge' ? 0.45 : 0
     model.current.scale.y = D(model.current.scale.y, scaleY, 20, dt)
@@ -248,7 +263,7 @@ export default function Player() {
 
     // fringe sway: damped spring on speed and vertical motion
     const hs = sway.current
-    const targetSway = Math.min(1, sp / 9) * 0.35 + (p.grounded ? 0 : -Math.sign(p.vUp) * 0.25)
+    const targetSway = Math.min(1, sp / 9) * 0.35 + (p.grounded || p.mode === 'flight' ? 0 : -Math.sign(p.vUp) * 0.25)
     hs.v += ((targetSway - hs.x) * 60 - hs.v * 9) * dt
     hs.x += hs.v * dt
     poseBone(rig, 'bangs', -hs.x * 0.5 + Math.sin(t * 2.3) * 0.02, 0, 0)

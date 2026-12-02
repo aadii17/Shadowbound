@@ -44,6 +44,20 @@ export function makePlayer() {
     cooldowns: { telekinesis: 0, fire: 0, frost: 0, blink: 0, special: 0 },
     burnT: 0,
     potionCd: 0,
+    // locomotion (player/MovementController.ts, FlightController.ts)
+    character: 'ren',
+    mode: 'ground', // ground | flight
+    jumpsUsed: 0,
+    flightEnergy: 100,
+    flightEnergyMax: 100,
+    flightRegenDelay: 0,
+    flightT: 0,
+    flightDashT: 0,
+    flightDashCd: 0,
+    flightDashDir: new THREE.Vector3(0, 0, 1),
+    flightDashUp: 0,
+    groundedFlightT: 0,
+    snapOn: undefined,
   }
 }
 

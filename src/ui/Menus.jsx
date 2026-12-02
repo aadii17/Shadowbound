@@ -31,19 +31,23 @@ const click = () => sfx('ui', 0.5)
 const CONTROLS = [
   ['W A S D', 'Move (relative to the camera)'],
   ['Click + drag', 'Look around / rotate camera'],
-  ['Space', 'Jump'],
+  ['Space', 'Jump · press again in the air to double jump'],
+  ['F', 'Take off / land (uses flight energy)'],
+  ['Space / V (flying)', 'Ascend / descend'],
+  ['Shift (flying)', 'Hold: boost · tap: aerial dash'],
   ['Shift (hold)', 'Run'],
   ['Shift (tap) / C', 'Dodge roll'],
   ['Click / J', 'Sword combo (snaps to nearby foes)'],
   ['Hold click / J', 'Charged spin attack'],
   ['Right Click / K', 'Use power where you face (auto-aims)'],
   ['Q / 1–4', 'Switch power'],
-  ['F', 'Echo Burst (when charged)'],
+  ['R', 'Echo Burst (when charged)'],
   ['E', 'Interact'],
   ['H', 'Drink healing draught'],
   ['Z / X, arrows', 'Turn camera with keys'],
   ['Mouse Wheel', 'Zoom (or push / pull a held object)'],
   ['Esc', 'Pause menu'],
+  ['Gamepad', 'Left stick move · right stick look · A jump · B dodge · RB fly · LB descend'],
 ]
 
 export function ControlsPanel() {

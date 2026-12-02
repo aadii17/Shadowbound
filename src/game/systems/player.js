@@ -2,12 +2,13 @@ import * as THREE from 'three'
 import { G } from '../world'
 import { input } from '../input'
 import { useGame } from '../store'
-import { GRAVITY, R, WATER_H, projectTangent, quatFromUpForward, clamp, damp } from '../math'
-import { heightAt, surfacePoint } from '../terrain'
+import { projectTangent, clamp, damp } from '../math'
 import { meleeSweep, echoBurst } from '../combat'
 import { sfx, sfxVar } from '../audio'
 import { burst } from '../fx'
 import { updatePowers } from './powers'
+import { actions } from '../input/actions'
+import { updateMovement, movementTuning } from '../player/MovementController'
 
 const _wish = new THREE.Vector3()
 const _tmp = new THREE.Vector3()
@@ -15,9 +16,6 @@ const _tmp2 = new THREE.Vector3()
 const _dir = new THREE.Vector3()
 const _q = new THREE.Quaternion()
 
-const WALK = 5.6
-const SPRINT = 9.2
-const JUMP_V = 9.6
 
 export function placePlayer(pos, facing) {
   const p = G.player
@@ -147,36 +145,29 @@ export function updatePlayer(dt) {
 
   updateAim()
 
-  // ---- input -> wish direction ----
-  let fx = 0
-  let fz = 0
-  if (!blocked) {
-    if (input.anyHeld('KeyW', 'ArrowUp')) fz += 1
-    if (input.anyHeld('KeyS', 'ArrowDown')) fz -= 1
-    if (input.held('KeyA')) fx -= 1
-    if (input.held('KeyD')) fx += 1
-  }
-  _wish.set(0, 0, 0).addScaledVector(G.cam.viewF, fz).addScaledVector(G.cam.right, fx)
+  // ---- input -> wish direction (camera relative, keyboard or left stick) ----
+  const mvIn = blocked ? { x: 0, y: 0 } : actions.move()
+  _wish.set(0, 0, 0).addScaledVector(G.cam.viewF, mvIn.y).addScaledVector(G.cam.right, mvIn.x)
   projectTangent(_wish, p.up)
   const wishLen = Math.min(1, _wish.length())
   if (wishLen > 0.01) _wish.normalize()
 
-  // shift: hold = sprint, tap = dodge
-  if (input.anyHeld('ShiftLeft', 'ShiftRight')) p.shiftT += dt
-  let dodgeReq = false
-  if ((input.released('ShiftLeft') || input.released('ShiftRight')) && p.shiftT > 0 && p.shiftT < 0.2) dodgeReq = true
-  if (!input.anyHeld('ShiftLeft', 'ShiftRight')) p.shiftT = 0
-  if (input.pressed('KeyC')) dodgeReq = true
-  const sprinting = p.shiftT >= 0.2 && wishLen > 0.1
-
+  // sprint key: hold = sprint (ground) / boost (flight); tap = dodge (ground) / aerial dash (flight)
+  const tune = movementTuning()
+  if (actions.held('sprint')) p.shiftT += dt
+  const sprintTap = actions.released('sprint') && p.shiftT > 0 && p.shiftT < tune.tapTime
+  if (!actions.held('sprint')) p.shiftT = 0
+  const flying = p.mode === 'flight'
+  const dodgeReq = !flying && (sprintTap || actions.pressed('dodge'))
+  const sprinting = p.shiftT >= tune.tapTime && wishLen > 0.1
   if (!blocked) {
     // ---- power selection ----
-    if (input.pressed('KeyQ')) st.cyclePower()
-    if (input.pressed('Digit1')) st.equip('telekinesis')
-    if (input.pressed('Digit2')) st.equip('fire')
-    if (input.pressed('Digit3')) st.equip('frost')
-    if (input.pressed('Digit4')) st.equip('blink')
-    if (input.pressed('KeyH')) st.usePotion()
+    if (actions.pressed('cyclePower')) st.cyclePower()
+    if (actions.pressed('power1')) st.equip('telekinesis')
+    if (actions.pressed('power2')) st.equip('fire')
+    if (actions.pressed('power3')) st.equip('frost')
+    if (actions.pressed('power4')) st.equip('blink')
+    if (actions.pressed('potion')) st.usePotion()
 
     // ---- dodge ----
     if (dodgeReq && p.dodgeCd <= 0 && p.action !== 'dodge' && p.hurtT <= 0) {
@@ -192,7 +183,7 @@ export function updatePlayer(dt) {
 
     // ---- melee: click = combo, hold still = charge, drag = camera ----
     const holdingTk = !!p.holding
-    const attackReq = (input.mouse.tap[0] && !holdingTk) || input.pressed('KeyJ')
+    const attackReq = (input.mouse.tap[0] && !holdingTk) || (actions.pressed('attack') && !holdingTk)
     if (attackReq) {
       if (p.action === 'none' || (p.action === 'attack' && p.actionT > 0.2)) {
         p.combo = p.action === 'attack' || p.comboWindow > 0 ? (p.combo + 1) % 3 : 0
@@ -204,15 +195,15 @@ export function updatePlayer(dt) {
         sfxVar(p.combo === 2 ? 'swingHeavy' : 'swing', 0.55)
       }
     }
-    const charging = (!holdingTk && input.holdingStill(0, 300)) || (input.held('KeyJ') && p.lmbHeld > 0.3)
-    if (input.held('KeyJ')) p.lmbHeld += dt
+    const charging = (!holdingTk && input.holdingStill(0, 300)) || (actions.held('attack') && p.lmbHeld > 0.3)
+    if (actions.held('attack')) p.lmbHeld += dt
     else if (!input.mouse.buttons[0]) p.lmbHeld = 0
     if (charging && (p.action === 'none' || (p.action === 'attack' && p.actionT > 0.3))) {
       p.action = 'charge'
       p.chargeT = 0
     }
-    const releasedCharge = input.mouse.up[0] || input.released('KeyJ')
-    if (p.action === 'charge' && (releasedCharge || (!input.mouse.buttons[0] && !input.held('KeyJ')))) {
+    const releasedCharge = input.mouse.up[0] || actions.released('attack')
+    if (p.action === 'charge' && (releasedCharge || (!input.mouse.buttons[0] && !actions.held('attack')))) {
       if (p.chargeT >= 0.55) {
         p.action = 'spin'
         p.actionT = 0
@@ -222,7 +213,8 @@ export function updatePlayer(dt) {
     }
     if (p.action === 'charge' && input.mouse.drag[0] >= 7) p.action = 'none'
     // ---- special ----
-    if (input.pressed('KeyF')) {
+    // Echo Burst lives on the brief's ultimate key; that key raises a held object instead
+    if (actions.pressed('special') && !p.holding) {
       if (p.echo >= 100) {
         p.castT = 0.6
         echoBurst()
@@ -237,7 +229,7 @@ export function updatePlayer(dt) {
       G.nearInteract = near
       useGame.setState({ prompt: near ? near.prompt : null })
     } else if (near && st.prompt !== near.prompt) useGame.setState({ prompt: near.prompt })
-    if (near && input.pressed('KeyE')) near.onInteract()
+    if (near && actions.pressed('interact')) near.onInteract()
   } else if (G.nearInteract) {
     G.nearInteract = null
     useGame.setState({ prompt: null })
@@ -283,119 +275,22 @@ export function updatePlayer(dt) {
     if (p.actionT >= 0.42) p.action = 'none'
   }
 
-  // ---- horizontal velocity ----
-  let target = sprinting ? SPRINT : WALK
-  if (p.inWater) target *= 0.6
-  let accel = p.grounded ? 14 : 5
-  if (p.action === 'attack') target = 1.2
-  if (p.action === 'charge') target = 2.0
-  if (p.action === 'spin') target = 3
-  if (p.holding) target = Math.min(target, 4.2)
-  if (p.hurtT > 0) {
-    target = 0
-    accel = 3
-  }
-  if (p.action === 'dodge') {
-    const k = 1 - p.actionT / 0.42
-    p.vel.copy(p.dodgeDir).multiplyScalar(5 + 10 * k)
-  } else {
-    _tmp.copy(_wish).multiplyScalar(target * wishLen)
-    p.vel.lerp(_tmp, 1 - Math.exp(-accel * dt))
-  }
-  projectTangent(p.vel, p.up)
-
-  // ---- facing ----
-  if (p.castT > 0 || p.holding) {
-    p.facing.lerp(G.aim.dir, 1 - Math.exp(-14 * dt))
-  } else if (p.action === 'attack' || p.action === 'charge' || p.action === 'spin') {
-    /* facing set by melee lock */
-  } else if (p.vel.lengthSq() > 0.5 && !p.dead) {
-    _tmp.copy(p.vel).normalize()
-    p.facing.lerp(_tmp, 1 - Math.exp(-12 * dt))
-  }
-  projectTangent(p.facing, p.up)
-  if (p.facing.lengthSq() < 1e-4) p.facing.copy(G.cam.viewF)
-  p.facing.normalize()
-
-  // ---- jumping / gravity ----
-  if (!blocked && input.pressed('Space')) p.jumpBuf = 0.14
-  if (p.jumpBuf > 0 && (p.grounded || p.airT < 0.12) && p.action !== 'dodge' && p.hurtT <= 0) {
-    p.vUp = p.inWater ? JUMP_V * 0.8 : JUMP_V
-    p.grounded = false
-    p.airT = 0.2
-    p.jumpBuf = 0
-    sfxVar('jump', 0.5)
-  }
-  if (!p.grounded) p.vUp -= GRAVITY * dt
-  p.vUp = Math.max(p.vUp, -38)
-
-  // ---- character controller ----
-  const ctl = phys.controller
-  ctl.setUp({ x: p.up.x, y: p.up.y, z: p.up.z })
-  const desired = {
-    x: (p.vel.x + p.up.x * p.vUp) * dt,
-    y: (p.vel.y + p.up.y * p.vUp) * dt,
-    z: (p.vel.z + p.up.z * p.vUp) * dt,
-  }
-  const held = p.holding && p.holding.body ? p.holding.body.handle : -1
-  ctl.computeColliderMovement(phys.collider, desired, phys.rapier.QueryFilterFlags.EXCLUDE_SENSORS, undefined, (col) => {
-    const parent = col.parent()
-    return !(parent && parent.handle === held)
-  })
-  const mv = ctl.computedMovement()
-  const wasGrounded = p.grounded
-  const prevVUp = p.vUp
-  p.grounded = ctl.computedGrounded()
-  p.pos.x += mv.x
-  p.pos.y += mv.y
-  p.pos.z += mv.z
-  const upMove = mv.x * p.up.x + mv.y * p.up.y + mv.z * p.up.z
-  if (p.vUp > 0 && upMove < p.vUp * dt * 0.3) p.vUp = Math.min(p.vUp, 0) // head bump
-  if (p.grounded && p.vUp <= 0) {
-    if (!wasGrounded && p.airT > 0.3) {
-      p.landT = prevVUp < -14 ? 0.28 : 0.16
-      sfxVar('land', prevVUp < -14 ? 0.7 : 0.4)
-      burst(_tmp.copy(p.pos).addScaledVector(p.up, -0.8), { count: prevVUp < -14 ? 12 : 6, color: '#efe4c8', kind: 'solid', speed: 2.5, life: 0.5, size: 0.16, grav: 2, upBias: 0.2 })
-    }
-    p.vUp = -1.5
-    p.airT = 0
-  } else {
-    p.airT += dt
-  }
-
-  // ---- safety: fell into the planet ----
-  _dir.copy(p.pos).normalize()
-  const groundH = heightAt(_dir)
-  const r = p.pos.length()
-  if (r < R + groundH - 2.5 || r > R + 80) {
-    surfacePoint(_dir, 2, p.pos)
-    p.vUp = 0
-    phys.body.setTranslation(p.pos, true)
-  }
-  p.up.copy(p.pos).normalize()
-  p.inWater = groundH < WATER_H - 0.15 && r - R < WATER_H + 0.9
-
-  phys.body.setNextKinematicTranslation(p.pos)
-  quatFromUpForward(p.up, p.facing, _q)
-  phys.body.setNextKinematicRotation(_q)
-
-  // ---- footsteps ----
-  p.speed = p.vel.length()
-  if (p.grounded && p.speed > 1 && p.action !== 'dodge') {
-    p.stepPhase += p.speed * dt * 1.15
-    p.stepAcc += p.speed * dt
-    if (p.stepAcc > (sprinting ? 2.1 : 1.6)) {
-      p.stepAcc = 0
-      if (p.inWater) {
-        sfxVar('splash', 0.35, 0.2)
-        burst(_tmp.copy(p.pos).addScaledVector(p.up, -0.6), { count: 6, color: '#cdf3ff', speed: 2.5, life: 0.45, size: 0.12, grav: 8, upBias: 1 })
-      } else sfxVar('step', 0.22, 0.25)
-    }
-  } else p.stepPhase += dt * 0.5
-
-  // smoothed follow position
-  p.smooth.lerp(p.pos, 1 - Math.exp(-18 * dt))
-  _tmp2.copy(p.smooth)
+  // ---- locomotion: ground + flight (player/MovementController.ts) ----
+  updateMovement(
+    dt,
+    {
+      wish: _wish,
+      wishLen,
+      sprintHeld: sprinting || (flying && p.shiftT >= tune.tapTime),
+      tap: flying && sprintTap,
+      jumpPressed: !blocked && actions.pressed('jump'),
+      ascend: !blocked && actions.held('jump'),
+      descend: !blocked && actions.held('descend') && !p.holding,
+      flightToggle: !blocked && actions.pressed('flight'),
+      blocked,
+    },
+    G.aim.dir
+  )
 }
 
 const _camPos = new THREE.Vector3()
@@ -424,8 +319,14 @@ export function updateCamera(dt, camera, realDt = dt) {
     const sens = st.settings.camSpeed || 1
     c.yaw -= input.mouse.lookX * 0.0045 * sens
     c.pitch = clamp(c.pitch + input.mouse.lookY * 0.0032 * sens, -0.35, 0.95)
-    if (input.anyHeld('KeyZ', 'ArrowLeft')) c.yaw += 1.9 * sens * dt
-    if (input.anyHeld('KeyX', 'ArrowRight')) c.yaw -= 1.9 * sens * dt
+    if (actions.held('camLeft')) c.yaw += 1.9 * sens * dt
+    if (actions.held('camRight')) c.yaw -= 1.9 * sens * dt
+    const look = actions.look()
+    if (look.x || look.y) {
+      c.yaw -= look.x * 2.6 * sens * dt
+      c.pitch = clamp(c.pitch + look.y * 1.8 * sens * dt, -0.35, 0.95)
+      input.mouse.lastLook = performance.now()
+    }
     if (input.mouse.wheel && !p.holding) c.dist = clamp(c.dist + input.mouse.wheel * 0.004, 2.6, 11)
     // auto-follow: swing gently behind the player while walking (not when walking toward camera)
     const idle = performance.now() - input.mouse.lastLook > 1400

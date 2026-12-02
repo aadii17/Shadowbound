@@ -9,6 +9,7 @@ import { useGame } from '../game/store'
 import { G } from '../game/world'
 import { input, onCanvasMouseDown, onCanvasWheel } from '../game/input'
 import { updatePlayer, updateCamera } from '../game/systems/player'
+import { actions } from '../game/input/actions'
 import { updateTkObjects, updateProjectiles, updatePickups } from '../game/systems/powers'
 import { updateEnemies } from '../game/systems/enemies'
 import { updateParticles } from '../game/fx'
@@ -43,6 +44,7 @@ function GameLoop() {
   }, [world, rapier, camera])
 
   useFrame((state, delta) => {
+    actions.update()
     const st = useGame.getState()
     let dt = Math.min(delta, 1 / 30)
     windUniforms.uTime.value += dt

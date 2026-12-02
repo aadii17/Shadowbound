@@ -99,6 +99,11 @@ kbd {
 .bar-en .bar-fill { background: linear-gradient(180deg, #a6efff, #3ab8e8); }
 .bar-label { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 0.66rem; font-weight: 800; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); }
 .bar-en .bar-label { font-size: 0.6rem; }
+.bar-fl { width: 180px; height: 8px; }
+.bar-fl .bar-fill { background: linear-gradient(180deg, #e0d6ff, #8f7bff); }
+.flight-meter { opacity: 0.75; transition: opacity 0.2s; }
+.flight-meter.on { opacity: 1; }
+.flight-meter.on .bar-fl { box-shadow: 0 0 10px rgba(143, 123, 255, 0.7); }
 .sub-row { display: flex; gap: 8px; align-items: center; font-size: 0.75rem; }
 .xp-text { opacity: 0.8; font-weight: 700; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
 .sp-chip { background: var(--gold); color: #3a2a10; padding: 2px 8px; border-radius: 999px; font-weight: 800; animation: pulse 1.6s infinite; }
