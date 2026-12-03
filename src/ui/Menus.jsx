@@ -140,7 +140,8 @@ export function MainMenu() {
     click()
     useGame.getState().newGame()
     resetWorldState()
-    useGame.setState({ screen: 'intro' })
+    // create the protagonist first (ui/CharacterCreator.jsx), then the intro
+    useGame.setState({ creator: { mode: 'new' } })
     playMusic('explore')
   }
   const cont = () => {
@@ -481,6 +482,7 @@ export function PauseMenu() {
     ['resume', 'Resume'],
     ['abilities', 'Abilities'],
     ['loadout', 'Loadout'],
+    ['appearance', 'Appearance'],
     ['inventory', 'Inventory'],
     ['map', 'Map'],
     ['settings', 'Settings'],
@@ -491,6 +493,7 @@ export function PauseMenu() {
     click()
     if (k === 'resume') setPaused(false)
     else if (k === 'menu') setConfirm(true)
+    else if (k === 'appearance') useGame.setState({ creator: { mode: 'edit' } })
     else setTab(k)
   }
   const toMenu = () => {

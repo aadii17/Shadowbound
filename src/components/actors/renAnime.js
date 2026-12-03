@@ -1,9 +1,10 @@
-// Anime detail pass for the Ren Arata GLB (REF-01):
-//  - a hand-painted anime face (large eyes with lash line + iris + highlights,
-//    brows, nose and mouth strokes, the mole under his left eye) projected as a
-//    decal onto the real face mesh, with open / focus / closed frames
-//  - sculpted hair: ~45 tapered, ridged clumps (fewer, bigger, sharper shapes
-//    instead of thin cards), dark navy with violet tips, on head + bangs bones
+// Anime detail pass for the Ren-rig GLB (REF-01), parametric for the
+// character creator (Phase 08):
+//  - painted anime face decal on the real face mesh (open / focus / closed
+//    frames), repaintable: eye shape, iris colour, highlight style, glow,
+//    brows, marks
+//  - sculpted clump hair in several styles, base + highlight colours,
+//    rebuildable at runtime (uses the bones' rest matrices)
 // Coordinates are model space in the rest pose (character faces +Z, +X = his left).
 import * as THREE from 'three'
 import { DecalGeometry } from 'three/examples/jsm/geometries/DecalGeometry.js'
@@ -11,38 +12,38 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { createToonMaterial } from '../../game/render/toonMaterial'
 import { addOutlines } from '../../game/render/outline'
 
-// measured from the GLB (see the rig probe): head skin spans x ±0.101, y 1.495–1.743, z −0.119…0.094
+// measured from the GLB: head skin spans x ±0.101, y 1.495–1.743, z −0.119…0.094
 const HEAD = { c: new THREE.Vector3(0, 1.655, -0.012), r: new THREE.Vector3(0.107, 0.104, 0.114) }
 const FACE_BOX = { cx: 0, cy: 1.615, w: 0.2, h: 0.24 }
 const FRAMES = ['open', 'focus', 'closed']
 const PX = 512
-
 const INK = '#16111f'
-let IRIS_TOP = '#2c2552'
-let IRIS_BOT = '#a49cc8'
 
-/** colour presets: REN is the sheet (Boss 01); PROTAGONIST is the player's temporary default until the character creator (Phase 08) */
+/** colour presets for whole rigs: REN is the sheet (Boss 01); PROTAGONIST is the player default */
 export const PALETTES = {
-  ren: { hair: '#14172c', tip: '#352c78', irisTop: '#2c2552', irisBot: '#a49cc8', skin: '#e7d5c6', materials: {} },
+  ren: { hair: '#14172c', tip: '#352c78', iris: '#8f88c0', skin: '#e7d5c6', mark: 'mole', brows: 'angled', eyeShape: 'sharp', highlight: 'double', materials: {} },
   protagonist: {
     hair: '#2a1f1c',
     tip: '#7a4a2e',
-    irisTop: '#1f3c45',
-    irisBot: '#8fd8d8',
+    iris: '#5fb8c0',
     skin: '#ecd8c6',
-    // teal replaces Ren's violet so the player never reads as the boss
+    mark: 'none',
+    brows: 'angled',
+    eyeShape: 'sharp',
+    highlight: 'double',
     materials: { M_coat: '#2b303a', M_coat_dark: '#1e2229', M_violet: '#2fb8c9', M_strap: '#3a3226', M_glove: '#2a2622', M_pants: '#2c3038' },
   },
 }
 
 // ---------------------------------------------------------------- face painting
+let LOOK = { iris: '#8f88c0', eyeShape: 'sharp', highlight: 'double', glow: false, brows: 'angled', mark: 'mole' }
+
 function toPx(x, y) {
-  return [(x / FACE_BOX.w + 0.5) * PX, (1 - ((y - (FACE_BOX.cy - FACE_BOX.h / 2)) / FACE_BOX.h)) * PX]
+  return [(x / FACE_BOX.w + 0.5) * PX, (1 - (y - (FACE_BOX.cy - FACE_BOX.h / 2)) / FACE_BOX.h) * PX]
 }
-const mPx = (m) => (m / FACE_BOX.w) * PX // metres → px (x and y scales are close; use width)
+const mPx = (m) => (m / FACE_BOX.w) * PX
 
 function stroke(g, pts, width, color, taper = true) {
-  // tapered brush stroke through points (px)
   g.fillStyle = color
   for (let i = 0; i < pts.length - 1; i++) {
     const t0 = i / (pts.length - 1)
@@ -51,11 +52,9 @@ function stroke(g, pts, width, color, taper = true) {
     const w1 = taper ? width * Math.sin(Math.PI * (0.12 + t1 * 0.76)) : width
     const [ax, ay] = pts[i]
     const [bx, by] = pts[i + 1]
-    const dx = bx - ax
-    const dy = by - ay
-    const l = Math.hypot(dx, dy) || 1
-    const nx = -dy / l
-    const ny = dx / l
+    const l = Math.hypot(bx - ax, by - ay) || 1
+    const nx = -(by - ay) / l
+    const ny = (bx - ax) / l
     g.beginPath()
     g.moveTo(ax + (nx * w0) / 2, ay + (ny * w0) / 2)
     g.lineTo(bx + (nx * w1) / 2, by + (ny * w1) / 2)
@@ -80,22 +79,30 @@ function bez(p0, p1, p2, n = 16) {
   return out
 }
 
-/** one eye; side = +1 his left (screen right), −1 his right */
+const EYE_SHAPES = {
+  // height of the open lid, corner tilt (outer up), iris height
+  sharp: { open: 1.25, tilt: 0.35, iris: 1.32, w: 0.047 },
+  round: { open: 1.6, tilt: 0.12, iris: 1.45, w: 0.046 },
+  narrow: { open: 0.95, tilt: 0.5, iris: 1.15, w: 0.05 },
+}
+
 function paintEye(g, side, frame) {
+  const sh = EYE_SHAPES[LOOK.eyeShape] || EYE_SHAPES.sharp
   const ex = 0.04 * side
   const ey = 1.629
-  const W = 0.047
   const open = frame === 'open' ? 1 : frame === 'focus' ? 0.62 : 0
   const [cx, cy] = toPx(ex, ey)
-  const hw = mPx(W / 2)
+  const hw = mPx(sh.w / 2)
   const hh = mPx(0.019)
-  // corners: inner corner slightly lower, outer corner higher (sharp, focused look)
   const inner = [cx - hw * side, cy + hh * 0.25]
-  const outer = [cx + hw * side * 1.05, cy - hh * 0.35]
-  const topY = cy - hh * (0.2 + 1.25 * open)
+  const outer = [cx + hw * side * 1.05, cy - hh * sh.tilt]
+  const topY = cy - hh * (0.2 + sh.open * open)
   const botY = cy + hh * 0.9
+  const iris = new THREE.Color(LOOK.iris)
+  const top = '#' + iris.clone().multiplyScalar(0.32).getHexString()
+  const mid = '#' + iris.clone().multiplyScalar(0.62).getHexString()
+  const bot = '#' + iris.clone().lerp(new THREE.Color('#ffffff'), 0.25).getHexString()
   if (open > 0) {
-    // ---- sclera (almond) ----
     g.save()
     g.beginPath()
     g.moveTo(...inner)
@@ -105,57 +112,71 @@ function paintEye(g, side, frame) {
     g.fillStyle = '#f3eff6'
     g.fill()
     g.clip()
-    // lid shadow band
     g.fillStyle = 'rgba(150,135,190,0.55)'
     g.fillRect(cx - hw * 1.4, topY - hh, hw * 2.8, hh * 0.95)
-    // ---- iris: tall ellipse, gradient, ring ----
     const ix = cx + hw * 0.08 * side
     const iy = cy + hh * 0.1
     const irx = hw * 0.46
-    const iry = hh * 1.32
+    const iry = hh * sh.iris
+    if (LOOK.glow) {
+      const glow = g.createRadialGradient(ix, iy, irx * 0.4, ix, iy, irx * 1.6)
+      glow.addColorStop(0, '#' + iris.getHexString())
+      glow.addColorStop(1, 'rgba(255,255,255,0)')
+      g.fillStyle = glow
+      g.fillRect(ix - irx * 2, iy - iry * 2, irx * 4, iry * 4)
+    }
     const grad = g.createLinearGradient(0, iy - iry, 0, iy + iry)
-    grad.addColorStop(0, IRIS_TOP)
-    grad.addColorStop(0.55, '#5d5394')
-    grad.addColorStop(1, IRIS_BOT)
+    grad.addColorStop(0, top)
+    grad.addColorStop(0.55, mid)
+    grad.addColorStop(1, LOOK.glow ? '#ffffff' : bot)
     g.beginPath()
     g.ellipse(ix, iy, irx, iry, 0, 0, Math.PI * 2)
     g.fillStyle = grad
     g.fill()
     g.lineWidth = 3
-    g.strokeStyle = '#1d1838'
+    g.strokeStyle = top
     g.stroke()
-    // pupil
     g.beginPath()
-    g.ellipse(ix, iy - iry * 0.05, irx * 0.42, iry * 0.5, 0, 0, Math.PI * 2)
+    g.ellipse(ix, iy - iry * 0.05, irx * (LOOK.glow ? 0.25 : 0.42), iry * 0.5, 0, 0, Math.PI * 2)
     g.fillStyle = '#120e22'
     g.fill()
-    // lower iris glow
     g.beginPath()
     g.ellipse(ix, iy + iry * 0.55, irx * 0.6, iry * 0.25, 0, 0, Math.PI * 2)
-    g.fillStyle = 'rgba(200,190,240,0.45)'
+    g.fillStyle = 'rgba(230,225,255,0.4)'
     g.fill()
-    // highlights
+    // highlight style
     g.fillStyle = '#ffffff'
-    g.beginPath()
-    g.ellipse(ix - irx * 0.35 * side, iy - iry * 0.35, irx * 0.28, iry * 0.17, -0.4 * side, 0, Math.PI * 2)
-    g.fill()
-    g.beginPath()
-    g.arc(ix + irx * 0.4 * side, iy + iry * 0.35, irx * 0.12, 0, Math.PI * 2)
-    g.fill()
+    if (LOOK.highlight === 'star') {
+      const sx = ix - irx * 0.3 * side
+      const sy = iy - iry * 0.32
+      const R = irx * 0.34
+      g.beginPath()
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2 - Math.PI / 2
+        const rr = k % 2 ? R * 0.35 : R
+        g.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr)
+      }
+      g.fill()
+    } else {
+      g.beginPath()
+      g.ellipse(ix - irx * 0.35 * side, iy - iry * 0.35, irx * 0.28, iry * 0.17, -0.4 * side, 0, Math.PI * 2)
+      g.fill()
+      if (LOOK.highlight === 'double') {
+        g.beginPath()
+        g.arc(ix + irx * 0.4 * side, iy + iry * 0.35, irx * 0.12, 0, Math.PI * 2)
+        g.fill()
+      }
+    }
     g.restore()
   }
-  // ---- upper lash line: heavy, tapered, with an outer flick ----
   const lidMid = [cx - hw * 0.05 * side, topY - hh * (open > 0 ? 0.32 : -0.55)]
   const flick = [outer[0] + hw * 0.32 * side, outer[1] - hh * 0.28]
   stroke(g, bez(inner, lidMid, outer, 18), open > 0 ? mPx(0.0042) : mPx(0.0036), INK)
   stroke(g, bez(outer, [outer[0] + hw * 0.14 * side, outer[1] - hh * 0.05], flick, 6), mPx(0.0032), INK)
   if (open > 0) {
-    // lower lash: thin, outer half
     stroke(g, bez([cx + hw * 0.1 * side, botY + hh * 0.05], [cx + hw * 0.7 * side, botY - hh * 0.05], [outer[0] - hw * 0.02 * side, outer[1] + hh * 0.45], 10), mPx(0.0016), INK)
-    // double-lid crease
     stroke(g, bez([cx - hw * 0.4 * side, topY - hh * 0.85], [cx + hw * 0.2 * side, topY - hh * 1.35], [outer[0] - hw * 0.1 * side, outer[1] - hh * 1.0], 10), mPx(0.0011), 'rgba(60,40,70,0.55)')
   } else {
-    // closed: lashes hang below the arc
     for (let i = 1; i < 4; i++) {
       const t = i / 4
       const p = [inner[0] + (outer[0] - inner[0]) * t, inner[1] + (outer[1] - inner[1]) * t + hh * 0.35]
@@ -166,10 +187,30 @@ function paintEye(g, side, frame) {
 
 function paintBrow(g, side, frame) {
   const down = frame === 'focus' ? 0.004 : frame === 'closed' ? -0.001 : 0
-  const a = toPx(0.014 * side, 1.664 - down * 1.4)
-  const b = toPx(0.045 * side, 1.676 - down * 0.3)
-  const c = toPx(0.074 * side, 1.668)
-  stroke(g, bez(a, b, c, 14), mPx(0.0045), '#1b1630')
+  const st = LOOK.brows
+  // angled: inner end low (focused); straight: level; soft: arched and thinner
+  const innerY = st === 'angled' ? 1.664 : st === 'straight' ? 1.67 : 1.668
+  const midY = st === 'soft' ? 1.68 : st === 'straight' ? 1.672 : 1.676
+  const outerY = st === 'straight' ? 1.669 : 1.668
+  const a = toPx(0.014 * side, innerY - down * 1.4)
+  const b = toPx(0.045 * side, midY - down * 0.3)
+  const c = toPx(0.074 * side, outerY)
+  stroke(g, bez(a, b, c, 14), mPx(st === 'soft' ? 0.0032 : 0.0045), '#1b1630')
+}
+
+function paintMarks(g) {
+  if (LOOK.mark === 'mole') {
+    g.fillStyle = '#2b1f2c'
+    g.beginPath()
+    g.arc(...toPx(0.06, 1.603), mPx(0.0016), 0, Math.PI * 2)
+    g.fill()
+  } else if (LOOK.mark === 'markings') {
+    // two fine cheek lines each side
+    for (const s of [-1, 1])
+      for (let k = 0; k < 2; k++) stroke(g, bez(toPx(0.052 * s, 1.598 - k * 0.006), toPx(0.066 * s, 1.596 - k * 0.006), toPx(0.08 * s, 1.6 - k * 0.006), 8), mPx(0.0018), '#b0384a')
+  } else if (LOOK.mark === 'scar') {
+    stroke(g, bez(toPx(-0.03, 1.612), toPx(0, 1.6), toPx(0.03, 1.588), 10), mPx(0.0016), 'rgba(140,70,80,0.8)')
+  }
 }
 
 function paintFace(g, frame, oy) {
@@ -180,43 +221,27 @@ function paintFace(g, frame, oy) {
     paintBrow(g, s, frame)
     paintEye(g, s, frame)
   }
-  // nose: a single shadow tick on his right side + soft shade under the tip
   stroke(g, bez(toPx(0.006, 1.603), toPx(0.0075, 1.592), toPx(0.003, 1.585), 8), mPx(0.0018), 'rgba(120,80,90,0.7)')
   g.fillStyle = 'rgba(170,120,130,0.28)'
   g.beginPath()
   g.ellipse(...toPx(0, 1.582), mPx(0.007), mPx(0.0028), 0, 0, Math.PI * 2)
   g.fill()
-  // mouth: short line, slightly down at the corners (calm / serious), lower-lip shade
   stroke(g, bez(toPx(-0.0125, 1.5555), toPx(0, 1.5585), toPx(0.0125, 1.5555), 10), mPx(0.002), '#5a3d4a')
   g.fillStyle = 'rgba(180,120,130,0.25)'
   g.beginPath()
   g.ellipse(...toPx(0, 1.5505), mPx(0.007), mPx(0.002), 0, 0, Math.PI * 2)
   g.fill()
-  // mole under his left eye (REF-01 detail panel)
-  g.fillStyle = '#2b1f2c'
-  g.beginPath()
-  g.arc(...toPx(0.06, 1.603), mPx(0.0016), 0, Math.PI * 2)
-  g.fill()
+  paintMarks(g)
   g.restore()
 }
 
-function makeFaceTexture() {
-  const c = document.createElement('canvas')
-  c.width = PX
-  c.height = PX * FRAMES.length
-  const g = c.getContext('2d')
+function paintAll(canvas) {
+  const g = canvas.getContext('2d')
+  g.clearRect(0, 0, canvas.width, canvas.height)
   FRAMES.forEach((f, i) => paintFace(g, f, i * PX))
-  const tex = new THREE.CanvasTexture(c)
-  tex.colorSpace = THREE.SRGBColorSpace
-  tex.anisotropy = 4
-  tex.repeat.set(1, 1 / FRAMES.length)
-  tex.offset.set(0, (FRAMES.length - 1) / FRAMES.length)
-  return tex
 }
 
-/** project the face texture onto the head skin (rest pose) */
-function buildFace(skinMesh, headBone) {
-  // a rest-pose, non-skinned copy of the skin to project onto
+function buildFace(skinMesh, headBone, restMat) {
   const geo = skinMesh.geometry.clone()
   geo.applyMatrix4(skinMesh.bindMatrix)
   geo.deleteAttribute('skinIndex')
@@ -224,7 +249,6 @@ function buildFace(skinMesh, headBone) {
   const tmp = new THREE.Mesh(geo)
   tmp.updateMatrixWorld(true)
   const decal = new DecalGeometry(tmp, new THREE.Vector3(FACE_BOX.cx, FACE_BOX.cy, 0.08), new THREE.Euler(0, 0, 0), new THREE.Vector3(FACE_BOX.w, FACE_BOX.h, 0.12))
-  // keep only front-facing triangles (DecalGeometry also catches the sides of the head)
   const pos = decal.attributes.position
   const nor = decal.attributes.normal
   const uv = decal.attributes.uv
@@ -246,7 +270,16 @@ function buildFace(skinMesh, headBone) {
   out.setAttribute('uv', new THREE.Float32BufferAttribute(keepU, 2))
   geo.dispose()
   decal.dispose()
-  const tex = makeFaceTexture()
+  let myLook = { ...LOOK }
+  const canvas = document.createElement('canvas')
+  canvas.width = PX
+  canvas.height = PX * FRAMES.length
+  paintAll(canvas)
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 4
+  tex.repeat.set(1, 1 / FRAMES.length)
+  tex.offset.set(0, (FRAMES.length - 1) / FRAMES.length)
   const mat = createToonMaterial({ color: '#ffffff', map: tex, transparent: true, shadowTint: '#c99aa8', bands: [0.32, 0.5], mid: 0.75, flatten: 0.45, rimStrength: 0 })
   mat.polygonOffset = true
   mat.polygonOffsetFactor = -4
@@ -256,12 +289,19 @@ function buildFace(skinMesh, headBone) {
   mesh.name = 'REN_face_paint'
   mesh.userData.noOutline = true
   mesh.renderOrder = 2
-  attachRigid(headBone, mesh)
+  attachRigid(headBone, mesh, restMat)
   return {
     mesh,
     setFrame(name) {
       const i = Math.max(0, FRAMES.indexOf(name))
       tex.offset.y = (FRAMES.length - 1 - i) / FRAMES.length
+    },
+    repaint(look) {
+      // each rig keeps its own look; LOOK is just the painter's input
+      myLook = { ...myLook, ...look }
+      LOOK = myLook
+      paintAll(canvas)
+      tex.needsUpdate = true
     },
   }
 }
@@ -272,23 +312,19 @@ function rng(seed) {
   return () => ((s = (s * 16807) % 2147483647) / 2147483647)
 }
 const DEG = Math.PI / 180
-
-// shrink-wrap: distance from the head centre to the real skin along a direction (set in applyAnimeDetail)
-let skinProbe = null
 const _ray = new THREE.Raycaster()
+let skinProbe = null
+
 function skinDist(d) {
   const ell = 1 / Math.sqrt((d.x / HEAD.r.x) ** 2 + (d.y / HEAD.r.y) ** 2 + (d.z / HEAD.r.z) ** 2)
   if (!skinProbe) return ell
   _ray.set(HEAD.c, d)
   _ray.far = 0.3
   const hits = _ray.intersectObject(skinProbe, false)
-  // farthest skin hit within reach (the head surface, not inner mouth / eye sockets)
   let best = 0
   for (const h of hits) if (h.distance > best && h.distance < ell * 1.6) best = h.distance
   return best > 0 ? Math.max(best, ell * 0.85) : ell
 }
-
-/** point on the hair cap (skin + margin); az 0 = front (+Z), + toward his left (+X) */
 function capPoint(az, el, k = 1, out = new THREE.Vector3()) {
   const d = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el))
   return out.copy(HEAD.c).addScaledVector(d, (skinDist(d) + 0.009) * k)
@@ -296,14 +332,7 @@ function capPoint(az, el, k = 1, out = new THREE.Vector3()) {
 
 const BASE = new THREE.Color('#14172c')
 const TIP = new THREE.Color('#352c78')
-function usePalette(pal) {
-  BASE.set(pal.hair)
-  TIP.set(pal.tip)
-  IRIS_TOP = pal.irisTop
-  IRIS_BOT = pal.irisBot
-}
 
-/** tapered, ridged clump along a bent spine */
 function clump({ root, dir, len, width, thick = 0.012, bend = new THREE.Vector3(), segs = 9 }) {
   const radial = root.clone().sub(HEAD.c).normalize()
   const pts = []
@@ -322,7 +351,6 @@ function clump({ root, dir, len, width, thick = 0.012, bend = new THREE.Vector3(
     const T = (i < segs ? pts[i + 1].clone().sub(p) : p.clone().sub(pts[i - 1])).normalize()
     const S = new THREE.Vector3().crossVectors(T, radial).normalize()
     const N = new THREE.Vector3().crossVectors(S, T).normalize()
-    // width: full near the root, sharp point at the tip
     const w = width * Math.pow(1 - t, 0.85) * (0.75 + 0.25 * Math.min(1, t * 6))
     const h = thick * Math.pow(1 - t, 0.7)
     const v = [p.clone().addScaledVector(S, w), p.clone().addScaledVector(N, h), p.clone().addScaledVector(S, -w), p.clone().addScaledVector(N, -h * 0.35)]
@@ -336,9 +364,7 @@ function clump({ root, dir, len, width, thick = 0.012, bend = new THREE.Vector3(
     for (let k = 0; k < ring; k++) {
       const a = i * ring + k
       const b = i * ring + ((k + 1) % ring)
-      const a2 = a + ring
-      const b2 = b + ring
-      idx.push(a, a2, b, b, a2, b2)
+      idx.push(a, a + ring, b, b, a + ring, b + ring)
     }
   }
   const g = new THREE.BufferGeometry()
@@ -349,8 +375,7 @@ function clump({ root, dir, len, width, thick = 0.012, bend = new THREE.Vector3(
   return g
 }
 
-/** skull cap that carries the clumps; vertices below the hairline sink inside the head */
-function capGeometry() {
+function capGeometry(hairline) {
   const g = new THREE.SphereGeometry(1, 40, 28)
   const p = g.attributes.position
   const col = []
@@ -360,10 +385,9 @@ function capGeometry() {
     const az = Math.atan2(v.x, v.z)
     const el = Math.asin(THREE.MathUtils.clamp(v.y, -1, 1))
     const a = Math.abs(az) / DEG
-    // hairline: high on the forehead, around the ears at the sides, down to the nape at the back
-    const line = a < 55 ? 28 : a < 88 ? THREE.MathUtils.lerp(28, 0, (a - 55) / 33) : a < 125 ? THREE.MathUtils.lerp(0, -48, (a - 88) / 37) : -58
-    const inside = el * (1 / DEG) < line
-    // shrink-wrapped onto the skin (+ margin); below the hairline it sinks inside the head
+    const front = hairline
+    const line = a < 55 ? front : a < 88 ? THREE.MathUtils.lerp(front, 0, (a - 55) / 33) : a < 125 ? THREE.MathUtils.lerp(0, -48, (a - 88) / 37) : -58
+    const inside = el / DEG < line
     const d = v.clone().normalize()
     const r = inside ? skinDist(d) * 0.8 : skinDist(d) + 0.007
     p.setXYZ(i, HEAD.c.x + d.x * r, HEAD.c.y + d.y * r, HEAD.c.z + d.z * r)
@@ -375,124 +399,155 @@ function capGeometry() {
   return g
 }
 
-function buildHair(headBone, bangsBone) {
+/**
+ * Hair styles as parameters for the shared clump generator.
+ * bangs: azimuths, lengths (over eye / elsewhere), direction + bend; side / back / crown groups.
+ */
+export const HAIR_STYLES = {
+  tousled: { hairline: 28, bangs: { az: [-56, -40, -25, -11, 3, 17, 31, 46, 60], len: [0.054, 0.074], dir: [0.3, -0.42, 0.86], bend: [0.15, -0.38, -0.12] }, side: { len: 0.085, out: 0.5, back: 0.08, bend: 0.35 }, back: { len: 0.105, rows: 3, out: 0.6, bend: 0.35 }, crown: { n: 10, len: 0.08, up: 0.1, back: 0.6, bendDown: 0.35 }, spikes: { n: 6, len: 0.075 } },
+  swept: { hairline: 34, bangs: { az: [-40, -22, -6, 10, 26, 42], len: [0.06, 0.07], dir: [0.7, -0.2, 0.55], bend: [0.45, -0.1, -0.6] }, side: { len: 0.1, out: 0.3, back: 0.6, bend: 0.25 }, back: { len: 0.15, rows: 3, out: 0.45, bend: 0.25 }, crown: { n: 12, len: 0.12, up: 0.05, back: 1.0, bendDown: 0.2 }, spikes: { n: 2, len: 0.07 } },
+  spiky: { hairline: 30, bangs: { az: [-50, -30, -10, 10, 30, 50], len: [0.06, 0.07], dir: [0.25, -0.55, 0.8], bend: [0.1, -0.15, 0] }, side: { len: 0.07, out: 0.7, back: 0.1, bend: 0.15 }, back: { len: 0.09, rows: 2, out: 0.8, bend: 0.1 }, crown: { n: 14, len: 0.12, up: 0.7, back: 0.25, bendDown: 0.05 }, spikes: { n: 10, len: 0.1 } },
+  long: { hairline: 30, bangs: { az: [-50, -34, -20, 20, 34, 50], len: [0.08, 0.1], dir: [0.45, -0.75, 0.45], bend: [0.2, -0.5, -0.05] }, side: { len: 0.24, out: 0.25, back: 0.15, bend: 0.05 }, back: { len: 0.32, rows: 3, out: 0.35, bend: 0.0 }, crown: { n: 8, len: 0.07, up: 0, back: 0.7, bendDown: 0.5 }, spikes: { n: 2, len: 0.06 }, bun: true },
+  bob: { hairline: 26, bangs: { az: [-48, -32, -16, 0, 16, 32, 48], len: [0.072, 0.075], dir: [0.1, -0.6, 0.75], bend: [0, -0.55, -0.2] }, side: { len: 0.13, out: 0.2, back: 0.05, bend: -0.25 }, back: { len: 0.12, rows: 3, out: 0.4, bend: -0.3 }, crown: { n: 6, len: 0.06, up: 0, back: 0.6, bendDown: 0.5 }, spikes: { n: 0, len: 0 } },
+}
+
+function buildHairGeometry(styleName) {
+  const st = HAIR_STYLES[styleName] || HAIR_STYLES.tousled
   const r = rng(1906)
   const jitter = (a) => (r() - 0.5) * 2 * a
-  const head = [capGeometry()]
+  const head = [capGeometry(st.hairline)]
   const bangs = []
   const down = new THREE.Vector3(0, -1, 0)
   const back = new THREE.Vector3(0, 0, -1)
-  // ---- bangs: short and forward, tips resting just above the eyes (REF-01) ----
-  const bangAz = [-56, -40, -25, -11, 3, 17, 31, 46, 60]
-  bangAz.forEach((azd, i) => {
+  st.bangs.az.forEach((azd, i) => {
     const az = (azd + jitter(3)) * DEG
     const root = capPoint(az, (42 + jitter(4)) * DEG, 0.98)
     const overEye = Math.abs(Math.abs(azd) - 30) < 9
-    const len = (overEye ? 0.054 : 0.074) + jitter(0.008) + (i === 4 ? 0.014 : 0)
-    const dir = new THREE.Vector3(Math.sin(az) * 0.3, -0.42, 0.86).normalize()
-    bangs.push(clump({ root, dir, len, width: 0.03 + jitter(0.004), thick: 0.012, bend: new THREE.Vector3(Math.sin(az) * 0.15, -0.38, -0.12) }))
+    const len = (overEye ? st.bangs.len[0] : st.bangs.len[1]) + jitter(0.008) + (i === Math.floor(st.bangs.az.length / 2) ? 0.012 : 0)
+    const sx = Math.sin(az) || 0.2
+    const dir = new THREE.Vector3(sx * st.bangs.dir[0], st.bangs.dir[1], st.bangs.dir[2]).normalize()
+    bangs.push(clump({ root, dir, len, width: 0.03 + jitter(0.004), thick: 0.012, bend: new THREE.Vector3(sx * st.bangs.bend[0], st.bangs.bend[1], st.bangs.bend[2]) }))
   })
-  // ---- sides: down past the temples to the ear line, tips flick out ----
   for (const s of [-1, 1]) {
     ;[72, 92, 112, 128, 142].forEach((azd, i) => {
       const az = s * (azd + jitter(4)) * DEG
       const root = capPoint(az, (24 - Math.min(i, 3) * 7 + jitter(4)) * DEG, 0.98)
       const radial = root.clone().sub(HEAD.c).setY(0).normalize()
-      const dir = radial.clone().multiplyScalar(0.5).addScaledVector(down, 0.85).addScaledVector(back, 0.08).normalize()
-      head.push(clump({ root, dir, len: 0.085 + jitter(0.012), width: 0.034 + jitter(0.004), thick: 0.013, bend: radial.clone().multiplyScalar(0.35) }))
+      const dir = radial.clone().multiplyScalar(st.side.out).addScaledVector(down, 0.85).addScaledVector(back, st.side.back).normalize()
+      head.push(clump({ root, dir, len: st.side.len + jitter(0.012), width: 0.034 + jitter(0.004), thick: 0.013, bend: radial.clone().multiplyScalar(st.side.bend) }))
     })
-  }
-  // ---- behind the ears: short locks hanging over the side of the skull ----
-  for (const s of [-1, 1]) {
     ;[100, 118].forEach((azd) => {
       const az = s * (azd + jitter(3)) * DEG
       const root = capPoint(az, (4 + jitter(4)) * DEG, 0.99)
       const radial = root.clone().sub(HEAD.c).setY(0).normalize()
       const dir = radial.clone().multiplyScalar(0.3).addScaledVector(down, 0.95).normalize()
-      head.push(clump({ root, dir, len: 0.075 + jitter(0.01), width: 0.036, thick: 0.012, bend: radial.clone().multiplyScalar(0.3) }))
+      head.push(clump({ root, dir, len: Math.max(0.07, st.side.len * 0.9) + jitter(0.01), width: 0.036, thick: 0.012, bend: radial.clone().multiplyScalar(st.side.bend * 0.8) }))
     })
   }
-  // ---- back: overlapping rows down to the nape ----
-  for (let row = 0; row < 3; row++) {
+  for (let row = 0; row < st.back.rows; row++) {
     for (let i = 0; i < 7 + row; i++) {
       const az = (118 + i * (124 / (6 + row)) + jitter(5) + row * 6) * DEG
-      const root = capPoint(az, ([34, 8, -18][row]) * DEG + jitter(5) * DEG, 0.98)
+      const root = capPoint(az, [34, 8, -18][row] * DEG + jitter(5) * DEG, 0.98)
       const radial = root.clone().sub(HEAD.c).normalize()
-      const dir = radial.clone().multiplyScalar(0.6).addScaledVector(down, 0.75).normalize()
-      head.push(clump({ root, dir, len: 0.105 + jitter(0.015) + row * 0.015, width: 0.036 + jitter(0.005), thick: 0.014, bend: radial.clone().multiplyScalar(0.35) }))
+      const dir = radial.clone().multiplyScalar(st.back.out).addScaledVector(down, 0.75).normalize()
+      head.push(clump({ root, dir, len: st.back.len + jitter(0.015) + row * 0.015, width: 0.036 + jitter(0.005), thick: 0.014, bend: radial.clone().multiplyScalar(st.back.bend) }))
     }
   }
-  // ---- crown: messy volume swept back, not a starburst ----
-  for (let i = 0; i < 10; i++) {
-    const az = (i * 36 + jitter(14)) * DEG
+  for (let i = 0; i < st.crown.n; i++) {
+    const az = ((i * 360) / st.crown.n + jitter(14)) * DEG
     const el = (62 + jitter(10)) * DEG
     const root = capPoint(az, el, 0.97)
     const radial = root.clone().sub(HEAD.c).normalize()
-    const dir = radial.clone().multiplyScalar(0.6).addScaledVector(back, 0.6).add(new THREE.Vector3(0, 0.1, 0)).normalize()
-    head.push(clump({ root, dir, len: 0.08 + jitter(0.015), width: 0.038 + jitter(0.005), thick: 0.015, bend: back.clone().multiplyScalar(0.3).addScaledVector(down, 0.35) }))
+    const dir = radial.clone().multiplyScalar(0.6).addScaledVector(back, st.crown.back).add(new THREE.Vector3(0, st.crown.up, 0)).normalize()
+    head.push(clump({ root, dir, len: st.crown.len + jitter(0.015), width: 0.038 + jitter(0.005), thick: 0.015, bend: back.clone().multiplyScalar(0.3).addScaledVector(down, st.crown.bendDown) }))
   }
-  // ---- a few locks that stick out at the upper sides / back (silhouette) ----
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < st.spikes.n; i++) {
     const az = (100 + i * 28 + jitter(8)) * DEG * (i % 2 ? 1 : -1)
     const root = capPoint(az, (44 + jitter(6)) * DEG, 0.98)
     const radial = root.clone().sub(HEAD.c).normalize()
     const dir = radial.clone().addScaledVector(down, 0.35).normalize()
-    head.push(clump({ root, dir, len: 0.075 + jitter(0.012), width: 0.032 + jitter(0.004), thick: 0.013, bend: down.clone().multiplyScalar(0.3) }))
-  }  const mat = createToonMaterial({ color: '#ffffff', shadowTint: '#2d2860', rimStrength: 0.25, rimColor: '#a99bff', bands: [0.4, 0.62], mid: 0.5, hairRing: { color: '#9d90e8', strength: 0.32, height: 0.52, width: 0.055 } })
+    head.push(clump({ root, dir, len: st.spikes.len + jitter(0.012), width: 0.032 + jitter(0.004), thick: 0.013, bend: down.clone().multiplyScalar(0.3) }))
+  }
+  if (st.bun) {
+    // topknot (Wanderer-inspired)
+    const bun = new THREE.SphereGeometry(0.045, 14, 10)
+    bun.deleteAttribute('uv')
+    const c = HEAD.c.clone().add(new THREE.Vector3(0, 0.11, -0.06))
+    bun.translate(c.x, c.y, c.z)
+    const colors = []
+    for (let i = 0; i < bun.attributes.position.count; i++) colors.push(BASE.r, BASE.g, BASE.b)
+    bun.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+    head.push(bun)
+  }
+  return { head: mergeGeometries(head), bangs: mergeGeometries(bangs) }
+}
+
+function hairMaterial() {
+  const mat = createToonMaterial({ color: '#ffffff', shadowTint: '#2d2860', rimStrength: 0.25, rimColor: '#a99bff', bands: [0.4, 0.62], mid: 0.5, hairRing: { color: '#9d90e8', strength: 0.32, height: 0.52, width: 0.055 } })
   mat.vertexColors = true
   mat.side = THREE.DoubleSide
-  const headMesh = new THREE.Mesh(mergeGeometries(head), mat)
-  const bangsMesh = new THREE.Mesh(mergeGeometries(bangs), mat)
+  return mat
+}
+
+/** parent `obj` (built in rest-pose model space) under `bone`, using the bone's rest world matrix */
+export function attachRigid(bone, obj, restWorld) {
+  const m = restWorld || (bone.updateMatrixWorld(true), bone.matrixWorld)
+  obj.applyMatrix4(m.clone().invert())
+  bone.add(obj)
+}
+
+/** (re)build hair on a rig: style + base / highlight colours; replaces the previous hair */
+export function rebuildHair(rig, style = 'tousled', base, tip) {
+  const a = rig.anime
+  if (a?.hair) {
+    for (const m of [a.hair.headMesh, a.hair.bangsMesh]) {
+      m.parent?.remove(m)
+      m.geometry.dispose()
+    }
+    for (const o of a.outlines || []) o.remove()
+  }
+  if (base) BASE.set(base)
+  if (tip) TIP.set(tip)
+  skinProbe = rig.skinProbe
+  const geo = buildHairGeometry(style)
+  skinProbe = null
+  const mat = a?.hairMat || hairMaterial()
+  const headMesh = new THREE.Mesh(geo.head, mat)
+  const bangsMesh = new THREE.Mesh(geo.bangs, mat)
   headMesh.name = 'REN_hair_anime'
   bangsMesh.name = 'REN_bangs_anime'
   for (const m of [headMesh, bangsMesh]) {
     m.castShadow = true
     m.frustumCulled = false
   }
-  attachRigid(headBone, headMesh)
-  attachRigid(bangsBone || headBone, bangsMesh)
-  return { headMesh, bangsMesh }
-}
-
-function buildEarring(headBone) {
-  const metal = createToonMaterial({ color: '#c9ccd6', shadowTint: '#6c63a0', rimStrength: 0.5, rimColor: '#ffffff' })
-  const g = new THREE.Group()
-  const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.0085, 0.0016, 6, 20), metal)
-  hoop.position.set(0.104, 1.6, -0.006)
-  hoop.rotation.y = Math.PI / 2
-  const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.006, 0.0014, 6, 16), metal)
-  cuff.position.set(0.103, 1.622, -0.012)
-  cuff.rotation.y = Math.PI / 2
-  g.add(hoop, cuff)
-  g.traverse((o) => (o.userData.noOutline = true))
-  attachRigid(headBone, g)
-  return g
-}
-
-/** parent `obj` (built in rest-pose model space) under `bone`, keeping its rest placement */
-function attachRigid(bone, obj) {
-  bone.updateMatrixWorld(true)
-  const inv = bone.matrixWorld.clone().invert()
-  obj.applyMatrix4(inv)
-  bone.add(obj)
+  attachRigid(rig.bones.head, headMesh, rig.restMat.head)
+  attachRigid(rig.bones.bangs || rig.bones.head, bangsMesh, rig.restMat.bangs || rig.restMat.head)
+  const ol = addOutlines(headMesh.parent, { exclude: /^(?!REN_hair_anime$)/, width: 0.0026 })
+  const ol2 = addOutlines(bangsMesh.parent, { exclude: /^(?!REN_bangs_anime$)/, width: 0.0026 })
+  rig.anime = { ...(rig.anime || {}), hair: { headMesh, bangsMesh, style }, hairMat: mat, outlines: [ol, ol2] }
+  rig.hairMeshes = [headMesh, bangsMesh]
+  return rig.anime.hair
 }
 
 const OLD_PARTS = /^REN_(bangs_\d|body_(2|3|13|14))(_outline)?$/
+const REST_BONES = ['head', 'bangs', 'neck', 'chest', 'spine', 'hips', 'hand_L', 'hand_R', 'upper_arm_L', 'upper_arm_R']
 
 /** apply the anime pass to a set-up rig (call once, in the rest pose) */
 export function applyAnimeDetail(rig, palette = PALETTES.ren) {
-  usePalette(palette)
   const { scene, bones } = rig
+  scene.updateMatrixWorld(true)
+  // rest matrices so parts can be rebuilt later while the rig is posed
+  rig.restMat = {}
+  for (const n of REST_BONES) if (bones[n]) rig.restMat[n] = bones[n].matrixWorld.clone()
   let skin = null
   scene.traverse((o) => {
     if (o.isSkinnedMesh && o.name === 'REN_body_1') skin = o
   })
-  // old tiny eyes, lip strip and card hair are replaced
+  rig.skin = skin
   scene.traverse((o) => {
     if (OLD_PARTS.test(o.name)) o.visible = false
   })
   for (const e of rig.eyes) e.visible = false
-  // material recolours for this preset (cloth, trims, gear)
   scene.traverse((o) => {
     if (!o.isMesh || !o.material || o.userData.isOutline) return
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
@@ -503,29 +558,20 @@ export function applyAnimeDetail(rig, palette = PALETTES.ren) {
       }
     }
   })
-  // warmer skin per the sheet palette (#E7D5C6)
   if (skin) {
     const m = Array.isArray(skin.material) ? skin.material[0] : skin.material
     m.color.set(palette.skin)
     if (m.userData.toon) m.userData.toon.uShadowTint.value.set('#c99aa8')
-  }
-  // rest-pose skin used to shrink-wrap the hair cap
-  if (skin) {
+    // rest-pose skin kept for shrink-wrapping hair (also on rebuilds)
     const g = skin.geometry.clone()
     g.applyMatrix4(skin.bindMatrix)
-    skinProbe = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }))
-    skinProbe.updateMatrixWorld(true)
+    rig.skinProbe = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }))
+    rig.skinProbe.updateMatrixWorld(true)
   }
-  const face = skin ? buildFace(skin, bones.head) : null
-  const hair = buildHair(bones.head, bones.bangs)
-  const ear = null // the GLB already carries the hoop + cuff (M_metal on the head)
-  if (skinProbe) skinProbe.geometry.dispose()
-  skinProbe = null
-  // hull outlines for the new hair (silhouette + clump separation lines)
-  const ol = addOutlines(hair.headMesh.parent, { exclude: /^(?!REN_hair_anime$)/, width: 0.0026 })
-  const ol2 = addOutlines(hair.bangsMesh.parent, { exclude: /^(?!REN_bangs_anime$)/, width: 0.0026 })
+  LOOK = { iris: palette.iris, eyeShape: palette.eyeShape, highlight: palette.highlight, glow: false, brows: palette.brows, mark: palette.mark }
+  const face = skin ? buildFace(skin, bones.head, rig.restMat.head) : null
+  rig.anime = { face }
   rig.face = face
-  rig.hairMeshes = [hair.headMesh, hair.bangsMesh]
-  rig.anime = { face, hair, ear, outlines: [ol, ol2] }
+  rebuildHair(rig, 'tousled', palette.hair, palette.tip)
   return rig.anime
 }

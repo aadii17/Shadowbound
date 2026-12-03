@@ -12,12 +12,16 @@ import { spawnAtCheckpoint } from '../../game/flow'
 import { POWERS } from '../../game/data'
 import { RAMP } from '../materials'
 import { setupRen, poseBone } from './renRig'
+import { applyAppearance } from './appearanceRig'
+import { emit } from '../../game/fx'
 
 const MODEL_URL = '/models/ren.glb'
 useGLTF.preload(MODEL_URL)
 
 const D = THREE.MathUtils.damp
 const _q = new THREE.Quaternion()
+const _auraV = new THREE.Vector3()
+const _auraP = new THREE.Vector3()
 
 /** sword + artifact glow, attached to the model's hand bones (bosses build their own set) */
 export function makeProps(registerBlade = true) {
@@ -92,6 +96,14 @@ export default function Player() {
   const props = getProps()
   // the player uses the protagonist preset; Ren Arata himself is Boss 01 (Phase 06)
   const rig = useMemo(() => setupRen(gltf.scene, { sword: props.sword, artifact: props.artifact, palette: 'protagonist' }), [gltf, props])
+
+  // character creator result (cosmetic only); re-applied whenever it changes
+  const appearance = useGame((s) => s.appearance)
+  useEffect(() => {
+    if (appearance) applyAppearance(rig, appearance)
+    if (import.meta.env.DEV) window.__playerRig = rig
+  }, [rig, appearance])
+  const auraT = useRef(0)
 
   useEffect(() => {
     const b = body.current
@@ -377,6 +389,19 @@ export default function Player() {
     hs.v += ((targetSway - hs.x) * 60 - hs.v * 9) * dt
     hs.x += hs.v * dt
     poseBone(rig, 'bangs', -hs.x * 0.5 + Math.sin(t * 2.3) * 0.02, 0, 0)
+
+    // aura: drifting motes / embers in the chosen colour
+    const aura = rig.aura
+    if (aura && aura.fx !== 'none' && !p.dead) {
+      auraT.current += dt
+      if (auraT.current > 0.18) {
+        auraT.current = 0
+        const ember = aura.fx === 'embers'
+        _auraV.set((Math.random() - 0.5) * 0.4, ember ? 0.9 : 0.35, (Math.random() - 0.5) * 0.4).applyQuaternion(root.current.quaternion)
+        _auraP.copy(p.smooth).addScaledVector(p.up, -0.6 + Math.random() * 1.4).add(_auraV.clone().multiplyScalar(0.6))
+        emit(_auraP, _auraV, aura.color, ember ? 0.7 : 1.2, ember ? 0.07 : 0.05)
+      }
+    }
 
     // blinking
     const fs = faceState.current

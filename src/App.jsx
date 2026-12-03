@@ -7,11 +7,13 @@ import { attachInput, input } from './game/input'
 import { sfx } from './game/audio'
 import PerfOverlay from './ui/PerfOverlay'
 import LoadoutScreen from './ui/LoadoutScreen'
+import CharacterCreator from './ui/CharacterCreator'
 
 export default function App() {
   const screen = useGame((s) => s.screen)
   const paused = useGame((s) => s.paused)
   const quality = useGame((s) => s.settings.quality)
+  const creator = useGame((s) => s.creator)
 
   useEffect(() => {
     attachInput(document.body)
@@ -26,7 +28,7 @@ export default function App() {
         }, 0)
         return
       }
-      if ((e.code === 'Escape' || e.code === 'KeyP') && st.screen === 'play' && !st.loadoutScreen) {
+      if ((e.code === 'Escape' || e.code === 'KeyP') && st.screen === 'play' && !st.loadoutScreen && !st.creator) {
         st.setPaused(!st.paused)
         sfx(st.paused ? 'uiBack' : 'ui', 0.5)
         input.clear()
@@ -47,6 +49,7 @@ export default function App() {
       <Game />
       <PerfOverlay quality={quality} />
       {screen === 'play' && <LoadoutScreen />}
+      {creator && <CharacterCreator />}
       {(screen === 'play' || screen === 'dead' || screen === 'victory') && <HUD />}
       {screen === 'play' && <Dialog />}
       {screen === 'menu' && <MainMenu />}

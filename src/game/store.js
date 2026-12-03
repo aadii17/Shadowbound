@@ -3,6 +3,7 @@ import { G } from './world'
 import { POWERS, POWER_ORDER, UPGRADES, LORE, FRAGMENTS, xpForLevel } from './data'
 import { sfx, setAudioSettings } from './audio'
 import { saveManager } from './progression/SaveManager'
+import { DEFAULT_APPEARANCE, sanitizeAppearance } from './appearance/appearance'
 
 const SETTINGS_KEY = 'echobound-settings-v1'
 
@@ -28,6 +29,8 @@ export const defaultProgress = () => ({
   bossesDefeated: {},
   unlocked: {},
   loadout: null, // null = starter loadout
+  // Phase 08: cosmetic appearance (game/appearance/appearance.ts)
+  appearance: structuredClone(DEFAULT_APPEARANCE),
 })
 
 const loadSettings = () => {
@@ -69,6 +72,11 @@ export const useGame = create((set, get) => ({
   bossTitle: null,
   arena: null, // active arena id (game/arena/ArenaManager.ts)
   loadoutScreen: null, // { arena } while the pre-fight loadout is open
+  creator: null, // { mode: 'new' | 'edit' } while the character creator is open
+  setAppearance(app) {
+    set({ appearance: sanitizeAppearance(app) })
+    get().save()
+  },
   arenaHud: null,
   torchLit: [false, false, false, false],
   gateOpen: false,
@@ -282,6 +290,7 @@ export const useGame = create((set, get) => ({
       merged.flags = { ...base.flags, ...(data.flags || {}) }
       merged.powers = { ...base.powers, ...(data.powers || {}) }
       merged.upgrades = { ...base.upgrades, ...(data.upgrades || {}) }
+      merged.appearance = sanitizeAppearance(data.appearance)
       set({ ...merged, torchLit: [false, false, false, false], gateOpen: false, boss: null, bossFight: false, paused: false, dialog: null, prompt: null, worldKey: Date.now() })
       G.player.maxHp = 0
       get().applyStats(true)

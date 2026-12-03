@@ -114,6 +114,12 @@ function Effects() {
   return <PostStack quality={quality} toneMap={toneMap} />
 }
 
+/** the player's slash trail takes the appearance's aura colour */
+function PlayerTrail() {
+  const color = useGame((s) => s.appearance?.aura?.color)
+  return <SlashTrail active={playerSwinging} color={color} />
+}
+
 /** slash trail emits while the katana is mid-swing */
 const playerSwinging = () => {
   const p = G.player
@@ -143,7 +149,7 @@ export default function Game() {
             <ArenaRoot />
             <HitboxDebug />
             <Bolts />
-            <SlashTrail active={playerSwinging} />
+            <PlayerTrail />
             <HitSparks />
             <Shockwaves />
           </Physics>
