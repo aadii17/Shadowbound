@@ -25,6 +25,9 @@ type Press = 'light' | 'heavy'
 
 const FPS = 60
 
+/** recent player attacks (bosses read this to punish repeated patterns) */
+export const combatLog: { id: string; kind: string; t: number }[] = []
+
 const cs = {
   def: null as AttackDef | null,
   t: 0,
@@ -195,6 +198,8 @@ function startAttack(def: AttackDef, wish: THREE.Vector3, wishLen: number, swapB
   }
   p.gravityScale = air && p.mode !== 'flight' ? def.selfGravity ?? 1 : 1
   sfxVar(def.sfx, def.kind === 'heavy' || def.kind === 'spin' ? 0.75 : 0.55, 0.12)
+  combatLog.push({ id: def.id, kind: def.kind, t: G.time })
+  if (combatLog.length > 16) combatLog.shift()
 }
 
 function swapWeapon() {
@@ -406,7 +411,8 @@ export function resolveIncoming(amount: number, fromPos: THREE.Vector3 | null, s
         cameraFx.impact(0.9)
         sfx('shieldBreak', 0.4, 2)
         combatMessage('PARRY')
-        if (source && source.pos && source.def) {
+        if (source && source.onParried && !source.def) source.onParried()
+        else if (source && source.pos && source.def) {
           const h = enemyHittable(source)
           if (h.body) {
             h.body.posture += COMBAT.parryPosture

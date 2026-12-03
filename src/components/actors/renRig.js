@@ -4,8 +4,10 @@
 import * as THREE from 'three'
 import { createToonMaterial, renToonPreset } from '../../game/render/toonMaterial'
 import { addOutlines } from '../../game/render/outline'
-import { applyAnimeDetail } from './renAnime'
+import { applyAnimeDetail, PALETTES } from './renAnime'
 
+// rig cache lives outside userData so the set-up scene can still be cloned (SkeletonUtils)
+const RIGS = new WeakMap()
 const _qa = new THREE.Quaternion()
 const _qb = new THREE.Quaternion()
 const _e = new THREE.Euler()
@@ -26,11 +28,11 @@ function toonify(src) {
 
 /**
  * @param scene   gltf.scene (used directly: there is one player)
- * @param opts    { sword: Object3D, artifact: Object3D }
+ * @param opts    { sword: Object3D, artifact: Object3D, palette?: 'ren' | 'protagonist' }
  */
 export function setupRen(scene, opts = {}) {
   // useGLTF caches the scene: set it up once and reuse it on remounts
-  if (scene.userData.renRig) return scene.userData.renRig
+  if (RIGS.has(scene)) return RIGS.get(scene)
   // the export carries the Blender preview rig (lights, cameras): drop it
   const strip = []
   scene.traverse((o) => {
@@ -94,8 +96,8 @@ export function setupRen(scene, opts = {}) {
   }
   const rig = { scene, bones, rest, eyes, outlines }
   // anime detail pass: painted face, sculpted clump hair, earring (renAnime.js)
-  applyAnimeDetail(rig)
-  scene.userData.renRig = rig
+  applyAnimeDetail(rig, PALETTES[opts.palette || 'ren'] || PALETTES.ren)
+  RIGS.set(scene, rig)
   if (import.meta.env && import.meta.env.DEV) window.__renRig = rig
   return rig
 }

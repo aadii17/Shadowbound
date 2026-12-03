@@ -310,3 +310,43 @@ body.dragging .canvas-wrap canvas { cursor: grabbing; }
 .lookdev-panel button { padding: 3px 9px; border-radius: 7px; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.06); color: #e6e2ff; font-size: 11px; cursor: pointer; text-transform: capitalize; }
 .lookdev-panel button.on { background: #6a4cff; border-color: #8f7bff; color: #fff; }
 .lookdev-panel small { opacity: 0.55; }
+/* ---- boss arena (Phase 06) ---- */
+.arena-hud { position: fixed; inset: 0; pointer-events: none; z-index: 20; }
+.boss-card { position: absolute; left: 7%; top: 50%; transform: translateY(-50%); color: #ece8ff; animation: card-in 0.7s ease-out; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8); }
+.boss-card-arena { font-size: 0.8rem; letter-spacing: 0.35em; text-transform: uppercase; opacity: 0.75; }
+.boss-card-name { font-size: 4.2rem; font-weight: 900; letter-spacing: 0.04em; line-height: 1.05; margin-top: 6px; background: linear-gradient(90deg, #ffffff, #b9a8ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.boss-card-title { font-size: 1.15rem; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: #8f7bff; margin-top: 4px; border-top: 2px solid #6a4cff; padding-top: 8px; display: inline-block; }
+.boss-card-tag { margin-top: 10px; font-style: italic; opacity: 0.85; }
+.boss-card-skip { margin-top: 26px; font-size: 0.7rem; opacity: 0.5; letter-spacing: 0.15em; text-transform: uppercase; }
+@keyframes card-in { from { opacity: 0; transform: translate(-30px, -50%); } to { opacity: 1; transform: translate(0, -50%); } }
+.boss-fight-flash { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); font-size: 1.4rem; font-weight: 900; letter-spacing: 0.3em; color: #fff; text-transform: uppercase; text-shadow: 0 0 14px rgba(106, 76, 255, 0.9); }
+.aboss-bar { position: absolute; left: 50%; top: 104px; transform: translateX(-50%); width: min(620px, 70vw); }
+.aboss-head { display: flex; align-items: baseline; gap: 10px; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); }
+.aboss-name { font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; }
+.aboss-title { font-size: 0.72rem; opacity: 0.7; letter-spacing: 0.12em; text-transform: uppercase; }
+.aboss-phase { margin-left: auto; display: flex; gap: 4px; }
+.aboss-phase i { width: 9px; height: 9px; transform: rotate(45deg); border: 1px solid #8f7bff; }
+.aboss-phase i.on { background: #6a4cff; box-shadow: 0 0 8px #6a4cff; }
+.aboss-track { position: relative; height: 14px; margin-top: 5px; border-radius: 3px; background: rgba(12, 8, 24, 0.75); border: 1px solid rgba(185, 168, 255, 0.4); overflow: hidden; }
+.aboss-fill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(180deg, #a98bff, #5a36e0); transition: width 0.1s linear; }
+.aboss-ghost { position: absolute; inset: 0 auto 0 0; background: rgba(255, 255, 255, 0.55); transition: width 0.8s ease 0.2s; }
+.aboss-notch { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: #ffe066; box-shadow: 0 0 6px rgba(255, 224, 102, 0.8); }
+.aboss-posture { height: 5px; margin-top: 4px; width: 60%; margin-left: 20%; border-radius: 3px; background: rgba(12, 8, 24, 0.7); overflow: hidden; }
+.aboss-posture-fill { height: 100%; background: linear-gradient(90deg, #ffd24a, #ff7a3a); transition: width 0.1s linear; }
+.aboss-posture-fill.broken { background: #ff7a3a; animation: counter-pulse 0.25s infinite alternate; }
+.aboss-punish { margin-top: 6px; text-align: center; font-size: 0.75rem; font-weight: 900; letter-spacing: 0.2em; color: #ffe066; text-shadow: 0 0 10px rgba(255, 200, 60, 0.8); }
+.aboss-line { position: absolute; left: 50%; bottom: 168px; transform: translateX(-50%); max-width: 60vw; text-align: center; font-style: italic; font-size: 1.05rem; color: #ece8ff; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9); animation: card-in-up 0.4s ease-out; }
+@keyframes card-in-up { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.arena-result { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 380px; padding: 28px 34px; border-radius: 16px; background: rgba(10, 8, 22, 0.88); border: 1px solid rgba(143, 123, 255, 0.5); color: #ece8ff; text-align: center; pointer-events: auto; animation: card-in-up2 0.5s ease-out; }
+@keyframes card-in-up2 { from { opacity: 0; transform: translate(-50%, -44%); } to { opacity: 1; transform: translate(-50%, -50%); } }
+.arena-result h2 { margin: 4px 0 6px; font-size: 1.9rem; letter-spacing: 0.04em; }
+.ar-kicker { font-size: 0.75rem; letter-spacing: 0.35em; text-transform: uppercase; color: #8f7bff; }
+.arena-result.lose .ar-kicker { color: #ff6b7d; }
+.ar-time { opacity: 0.7; font-size: 0.85rem; }
+.ar-reward { margin: 18px 0; padding: 14px; border-radius: 12px; background: linear-gradient(135deg, rgba(106, 76, 255, 0.25), rgba(20, 14, 40, 0.6)); border: 1px solid rgba(143, 123, 255, 0.5); }
+.ar-reward-k { font-size: 0.68rem; letter-spacing: 0.25em; text-transform: uppercase; opacity: 0.75; }
+.ar-reward-name { font-size: 1.4rem; font-weight: 900; margin: 4px 0; color: #fff; }
+.ar-reward-desc { font-size: 0.82rem; opacity: 0.85; }
+.arena-result button { margin: 6px; padding: 9px 18px; border-radius: 10px; border: 1px solid #8f7bff; background: #6a4cff; color: #fff; font-weight: 800; cursor: pointer; }
+.arena-result button.ghost { background: transparent; }
+.ar-buttons { margin-top: 18px; }

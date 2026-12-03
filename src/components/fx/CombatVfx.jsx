@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { vfx } from '../../game/render/vfx'
 
 /** skip drawing during override-material passes (the normal pass behind the ink edges) */
-function hideFromOverride(obj) {
+export function hideFromOverride(obj) {
   obj.onBeforeRender = (_r, scene, _c, geometry) => {
     if (scene.overrideMaterial) {
       if (geometry.drawRange.count !== 0) {

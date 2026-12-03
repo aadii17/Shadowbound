@@ -7,7 +7,7 @@ import { R, WATER_H, projectTangent, quatFromUpForward } from '../math'
 import { heightAt, surfacePoint } from '../terrain'
 import { sfxVar } from '../audio'
 import { burst, ring } from '../fx'
-import { getUp } from '../space'
+import { getUp, space } from '../space'
 import { MOVEMENT, DEFAULT_CHARACTER, type MovementTuning } from './movement.config'
 import { enterFlight, exitFlight, updateFlight } from './FlightController'
 
@@ -45,6 +45,7 @@ function groundVelocity(p: P, dt: number, intent: MoveIntent, t: MovementTuning)
   if (p.action === 'charge') target = 2.0
   if (p.guarding) target = Math.min(target, 2)
   if (p.action === 'guardBreak') target = 0
+  if (p.snaredT > 0) target = 0
   if (p.holding) target = Math.min(target, 4.2)
   if (p.hurtT > 0) {
     target = 0
@@ -60,7 +61,7 @@ function groundVelocity(p: P, dt: number, intent: MoveIntent, t: MovementTuning)
 
   // ---- jump, coyote time, input buffer, double jump ----
   if (!intent.blocked && intent.jumpPressed) p.jumpBuf = t.jumpBuffer
-  const canAct = p.action !== 'dodge' && p.hurtT <= 0 && p.action !== 'guardBreak'
+  const canAct = p.action !== 'dodge' && p.hurtT <= 0 && p.action !== 'guardBreak' && !(p.snaredT > 0)
   if (p.jumpBuf > 0 && canAct) {
     const onGround = p.grounded || p.airT < t.coyoteTime
     if (onGround && p.jumpsUsed === 0) {
@@ -181,18 +182,27 @@ export function updateMovement(dt: number, intent: MoveIntent, aimDir: THREE.Vec
   }
   p.flightEnergyMax = t.flightEnergyMax
 
-  // ---- safety: fell into the planet / flew off ----
+  // ---- safety: fell into the planet / flew off (or out of an arena) ----
   _dir.copy(p.pos).normalize()
-  const groundH = heightAt(_dir)
+  const inArena = space.mode === 'arena'
+  const groundH = inArena ? 0 : heightAt(_dir)
   const r = p.pos.length()
-  if (r < R + groundH - 2.5 || r > R + 120) {
+  if (inArena) {
+    if (p.pos.y < space.arenaGroundY - 15) {
+      p.pos.copy(space.arenaSpawn)
+      p.vUp = 0
+      p.vel.set(0, 0, 0)
+      if (p.mode === 'flight') exitFlight(p, t, false)
+      phys.body.setTranslation(p.pos, true)
+    }
+  } else if (r < R + groundH - 2.5 || r > R + 120) {
     surfacePoint(_dir, 2, p.pos)
     p.vUp = 0
     if (p.mode === 'flight') exitFlight(p, t, false)
     phys.body.setTranslation(p.pos, true)
   }
   getUp(p.pos, p.up)
-  p.inWater = p.mode !== 'flight' && groundH < WATER_H - 0.15 && r - R < WATER_H + 0.9
+  p.inWater = !inArena && p.mode !== 'flight' && groundH < WATER_H - 0.15 && r - R < WATER_H + 0.9
 
   phys.body.setNextKinematicTranslation(p.pos)
   quatFromUpForward(p.up, p.facing, _q)

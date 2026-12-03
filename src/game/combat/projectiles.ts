@@ -6,6 +6,7 @@ import { burst, emit } from '../fx'
 import { sfxVar } from '../audio'
 import { hittables, resolveHit, type Hittable, type HitContext } from './targets'
 import type { AttackDef } from './attacks.config'
+import { getUp } from '../space'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any
@@ -62,7 +63,7 @@ export function updateBolts(dt: number) {
     if (b.dead) continue
     const pd = b.def.projectile!
     b.prev.copy(b.pos)
-    _up.copy(b.pos).normalize()
+    getUp(b.pos, _up)
     b.vel.addScaledVector(_up, -pd.gravity * dt)
     b.pos.addScaledVector(b.vel, dt)
     const step = b.pos.distanceTo(b.prev)

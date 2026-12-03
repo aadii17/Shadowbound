@@ -143,7 +143,8 @@ export function updateHudFast() {
       flightMax: p.flightEnergyMax,
     },
   })
-  if (p.dead && p.deadT > 2 && st.screen === 'play') useGame.setState({ screen: 'dead' })
+  // arenas handle defeat themselves (instant retry)
+  if (p.dead && p.deadT > 2 && st.screen === 'play' && !st.arena) useGame.setState({ screen: 'dead' })
 }
 
 export { R }

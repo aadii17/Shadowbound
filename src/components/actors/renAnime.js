@@ -18,8 +18,22 @@ const FRAMES = ['open', 'focus', 'closed']
 const PX = 512
 
 const INK = '#16111f'
-const IRIS_TOP = '#2c2552'
-const IRIS_BOT = '#a49cc8'
+let IRIS_TOP = '#2c2552'
+let IRIS_BOT = '#a49cc8'
+
+/** colour presets: REN is the sheet (Boss 01); PROTAGONIST is the player's temporary default until the character creator (Phase 08) */
+export const PALETTES = {
+  ren: { hair: '#14172c', tip: '#352c78', irisTop: '#2c2552', irisBot: '#a49cc8', skin: '#e7d5c6', materials: {} },
+  protagonist: {
+    hair: '#2a1f1c',
+    tip: '#7a4a2e',
+    irisTop: '#1f3c45',
+    irisBot: '#8fd8d8',
+    skin: '#ecd8c6',
+    // teal replaces Ren's violet so the player never reads as the boss
+    materials: { M_coat: '#2b303a', M_coat_dark: '#1e2229', M_violet: '#2fb8c9', M_strap: '#3a3226', M_glove: '#2a2622', M_pants: '#2c3038' },
+  },
+}
 
 // ---------------------------------------------------------------- face painting
 function toPx(x, y) {
@@ -282,6 +296,12 @@ function capPoint(az, el, k = 1, out = new THREE.Vector3()) {
 
 const BASE = new THREE.Color('#14172c')
 const TIP = new THREE.Color('#352c78')
+function usePalette(pal) {
+  BASE.set(pal.hair)
+  TIP.set(pal.tip)
+  IRIS_TOP = pal.irisTop
+  IRIS_BOT = pal.irisBot
+}
 
 /** tapered, ridged clump along a bent spine */
 function clump({ root, dir, len, width, thick = 0.012, bend = new THREE.Vector3(), segs = 9 }) {
@@ -460,7 +480,8 @@ function attachRigid(bone, obj) {
 const OLD_PARTS = /^REN_(bangs_\d|body_(2|3|13|14))(_outline)?$/
 
 /** apply the anime pass to a set-up rig (call once, in the rest pose) */
-export function applyAnimeDetail(rig) {
+export function applyAnimeDetail(rig, palette = PALETTES.ren) {
+  usePalette(palette)
   const { scene, bones } = rig
   let skin = null
   scene.traverse((o) => {
@@ -471,10 +492,21 @@ export function applyAnimeDetail(rig) {
     if (OLD_PARTS.test(o.name)) o.visible = false
   })
   for (const e of rig.eyes) e.visible = false
+  // material recolours for this preset (cloth, trims, gear)
+  scene.traverse((o) => {
+    if (!o.isMesh || !o.material || o.userData.isOutline) return
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      const col = palette.materials[m.name]
+      if (col) {
+        m.color.set(col)
+        if (m.name === 'M_violet') m.emissive?.set(col)
+      }
+    }
+  })
   // warmer skin per the sheet palette (#E7D5C6)
   if (skin) {
     const m = Array.isArray(skin.material) ? skin.material[0] : skin.material
-    m.color.set('#e7d5c6')
+    m.color.set(palette.skin)
     if (m.userData.toon) m.userData.toon.uShadowTint.value.set('#c99aa8')
   }
   // rest-pose skin used to shrink-wrap the hair cap

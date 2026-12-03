@@ -11,6 +11,7 @@ import { actions } from '../input/actions'
 import { input } from '../input'
 import { sfx } from '../audio'
 import { CAMERA } from './camera.config'
+import { getUp } from '../space'
 
 export interface LockTarget {
   id: string
@@ -44,7 +45,7 @@ function enemyTarget(e: Any): LockTarget {
       id: 'enemy-' + e.id,
       name: e.name,
       radius: e.radius || 0.8,
-      point: (out) => out.copy(e.pos).addScaledVector(_up.copy(e.pos).normalize(), 0.3),
+      point: (out) => out.copy(e.pos).addScaledVector(getUp(e.pos, _up), 0.3),
       alive: () => !e.dead && (e.spawnT === undefined || e.spawnT >= 1),
     }
     enemyAdapters.set(e, t)
@@ -110,7 +111,7 @@ const _list: LockTarget[] = []
 
 function headPos(out: THREE.Vector3) {
   const p = G.player as Any
-  return out.copy(p.pos).addScaledVector(_up.copy(p.pos).normalize(), 0.6)
+  return out.copy(p.pos).addScaledVector(getUp(p.pos, _up), 0.6)
 }
 
 /** line of sight from the player's head to the target, ignoring dynamic props */

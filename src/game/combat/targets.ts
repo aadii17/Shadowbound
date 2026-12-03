@@ -10,6 +10,7 @@ import { projectTangent } from '../math'
 import { cameraFx } from '../camera/cameraFx'
 import { timeFx } from './timeScale'
 import { vfx } from '../render/vfx'
+import { getUp } from '../space'
 import { COMBAT, type AttackDef, type Reaction } from './attacks.config'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -59,7 +60,7 @@ export function updateBody(b: CombatBody, dt: number, groundPos?: THREE.Vector3)
         b.slamming = false
         b.downT = Math.max(b.downT, 0.9)
         if (groundPos) {
-          const up = _u.copy(groundPos).normalize()
+          const up = getUp(groundPos, _u)
           ring(_w.copy(groundPos).addScaledVector(up, 0.05), up, { radius: 2.2, dur: 0.35, color: '#efe4c8', width: 0.4 })
           burst(_w, { count: 14, color: '#d9ccb0', kind: 'solid', speed: 4, life: 0.6, size: 0.2, grav: 8, upBias: 0.6 })
           sfxVar('slam', 0.45, 0.2)
@@ -111,7 +112,7 @@ export function enemyHittable(e: Any): Hittable {
       kind: 'enemy',
       radius: e.radius || 0.8,
       body: e.cb,
-      center: (out) => out.copy(e.pos).addScaledVector(_u.copy(e.pos).normalize(), 0.5 + (e.cb.air || 0)),
+      center: (out) => out.copy(e.pos).addScaledVector(getUp(e.pos, _u), 0.5 + (e.cb.air || 0)),
       alive: () => !e.dead && e.spawnT >= 0.6,
       takeDamage: (amount, element, _contact, from) => damageEnemy(e, amount, element, from, 0),
       onParried: () => {
@@ -236,7 +237,7 @@ export function resolveHit(h: Hittable, def: AttackDef, ctx: HitContext, contact
   cameraFx.shake(def.shake)
   if (def.fovPunch) cameraFx.fovPunch(def.fovPunch, 0.22)
   sfxVar(absorbed ? 'hitWeak' : def.hitSfx, 0.7, 0.15)
-  _u.copy(contact).normalize()
+  getUp(contact, _u)
   burst(contact, { count: absorbed ? 6 : def.hitstop > 0.08 ? 22 : 12, color: absorbed ? '#d8d2c0' : '#fff2b3', color2: '#ffffff', speed: def.hitstop > 0.08 ? 9 : 6, life: 0.28, size: 0.11, upBias: 0.1, grav: 6 })
   vfx.spark(contact, absorbed ? 0.6 : def.hitstop >= 0.08 ? 1.6 : 1, absorbed ? '#d8d2c0' : '#fff2b3')
   if (!absorbed && def.hitstop >= 0.08) ring(contact, _dir.copy(contact).sub(ctx.origin).normalize(), { radius: 1.1, dur: 0.18, color: '#fff2b3', width: 0.25 })
@@ -260,7 +261,7 @@ export function resolveHit(h: Hittable, def: AttackDef, ctx: HitContext, contact
     if (reaction === 'flinch') reaction = 'stagger'
     combatMessage('POSTURE BREAK')
     cameraFx.impact(1)
-    vfx.shockwave(_w.copy(contact), _u.copy(contact).normalize(), 2.6, '#ffd24a', 0.35)
+    vfx.shockwave(_w.copy(contact), getUp(contact, _u), 2.6, '#ffd24a', 0.35)
     sfx('shieldBreak', 0.6, 1.2)
     timeFx.hitstop(0.12)
     cameraFx.shake(0.4)
@@ -268,7 +269,7 @@ export function resolveHit(h: Hittable, def: AttackDef, ctx: HitContext, contact
   // ---- reaction ----
   h.center(_w)
   _dir.copy(_w).sub(ctx.origin)
-  projectTangent(_dir, _u.copy(_w).normalize())
+  projectTangent(_dir, getUp(_w, _u))
   if (_dir.lengthSq() < 1e-4) _dir.set(1, 0, 0)
   _dir.normalize()
   applyReaction(b, def, reaction, _dir, 1)

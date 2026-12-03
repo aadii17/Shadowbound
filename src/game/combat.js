@@ -179,6 +179,7 @@ export function echoBurst() {
     }
   }
   if (G.boss && G.boss.echoHit) G.boss.echoHit(pos)
+  if (G.arenaBoss && G.arenaBoss.echoHit) G.arenaBoss.echoHit(pos)
   for (const o of G.tk) {
     if (!o.body || o.held) continue
     const bp = o.body.translation()

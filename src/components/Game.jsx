@@ -19,6 +19,8 @@ import { SlashTrail, HitSparks, Shockwaves } from './fx/CombatVfx'
 import { tier, tierDpr } from '../game/render/quality.config'
 import { vfx } from '../game/render/vfx'
 import { timeFx } from '../game/combat/timeScale'
+import ArenaRoot from './arena/ArenaRoot'
+import { updateArena } from '../game/arena/ArenaManager'
 import LockDummy, { DUMMY_ENABLED } from './debug/LockDummy'
 import TrainingDummy, { TRAINING_ENABLED } from './debug/TrainingDummy'
 import { HitboxDebug, Bolts } from './debug/CombatDebug'
@@ -67,7 +69,10 @@ function GameLoop() {
       G.time += dt
       G.frozenT = Math.max(0, G.frozenT - dt)
       updatePlayer(dt)
-      if (!st.dialog) {
+      if (st.arena) {
+        // the globe's systems pause while a boss arena is active
+        updateArena(dt)
+      } else if (!st.dialog) {
         updateTkObjects(dt)
         updateEnemies(dt)
         if (G.boss) G.boss.update(dt)
@@ -92,7 +97,7 @@ function GameLoop() {
       updateParticles(dt)
     }
     // fog adapts to the camera mode (orbiting menu camera vs. close follow camera)
-    if (scene.fog) {
+    if (scene.fog && !st.arena) {
       const e = G.cam.blend
       scene.fog.near = THREE.MathUtils.lerp(200, 55, e)
       scene.fog.far = THREE.MathUtils.lerp(520, 170, e)
@@ -135,6 +140,7 @@ export default function Game() {
             <World key={worldKey} />
             {DUMMY_ENABLED && <LockDummy />}
             {TRAINING_ENABLED && <TrainingDummy />}
+            <ArenaRoot />
             <HitboxDebug />
             <Bolts />
             <SlashTrail active={playerSwinging} />

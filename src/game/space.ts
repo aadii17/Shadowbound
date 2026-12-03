@@ -11,6 +11,8 @@ const state = {
   mode: 'world' as SpaceMode,
   /** arena frame: flat ground at `arenaGroundY`, up = +Y */
   arenaGroundY: 0,
+  /** where to put the player back if they fall out of an arena */
+  arenaSpawn: new THREE.Vector3(),
 }
 
 const _d = new THREE.Vector3()
@@ -22,9 +24,16 @@ export const space = {
   setWorld() {
     state.mode = 'world'
   },
-  setArena(groundY: number) {
+  setArena(groundY: number, spawn?: THREE.Vector3) {
     state.mode = 'arena'
     state.arenaGroundY = groundY
+    if (spawn) state.arenaSpawn.copy(spawn)
+  },
+  get arenaGroundY() {
+    return state.arenaGroundY
+  },
+  get arenaSpawn() {
+    return state.arenaSpawn
   },
 }
 

@@ -8,6 +8,7 @@ import { input } from '../input'
 import { actions } from '../input/actions'
 import { projectTangent, clamp } from '../math'
 import { CAMERA } from './camera.config'
+import { getUp } from '../space'
 import { lock, updateLockOn } from './lockOn'
 import { sampleCameraFx, type ShakeSample } from './cameraFx'
 
@@ -81,7 +82,7 @@ export function updateCamera(dt: number, camera: THREE.PerspectiveCamera, realDt
   const c = G.cam as Any
   const p = G.player as Any
   const st = useGame.getState() as Any
-  const up = _up.copy(p.smooth).normalize()
+  const up = getUp(p.smooth, _up)
   projectTangent(c.fwd, up).normalize()
   if (!c.curDist) c.curDist = c.dist
   const active = !st.paused && (st.screen === 'play' || st.screen === 'dead' || st.screen === 'victory') && !st.dialog

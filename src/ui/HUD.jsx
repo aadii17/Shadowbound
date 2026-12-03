@@ -321,17 +321,20 @@ function CombatHud() {
 }
 
 import LockIndicator from './LockIndicator'
+import ArenaHud from './ArenaHud'
 
 export default function HUD() {
+  const inArena = useGame((s) => !!s.arena)
   return (
     <div className="hud">
       <HurtVignette />
       <DamageNumbers />
       <LockIndicator />
       <Stats />
-      <Compass />
+      {!inArena && <Compass />}
       <Abilities />
-      <BossBar />
+      {!inArena && <BossBar />}
+      <ArenaHud />
       <BossTitle />
       <ChargeMeter />
       <CombatHud />

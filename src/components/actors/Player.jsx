@@ -19,8 +19,8 @@ useGLTF.preload(MODEL_URL)
 const D = THREE.MathUtils.damp
 const _q = new THREE.Quaternion()
 
-/** sword + artifact glow, attached to the model's hand bones */
-function makeProps() {
+/** sword + artifact glow, attached to the model's hand bones (bosses build their own set) */
+export function makeProps(registerBlade = true) {
   const blade = new THREE.MeshToonMaterial({ color: '#e8f4ff', gradientMap: RAMP, emissive: '#8f7bff', emissiveIntensity: 0 })
   const hilt = new THREE.MeshToonMaterial({ color: '#7f5cff', gradientMap: RAMP })
   const grip = new THREE.MeshToonMaterial({ color: '#0b0c12', gradientMap: RAMP })
@@ -40,6 +40,16 @@ function makeProps() {
   tip.position.y = 0.655
   tip.scale.z = 0.35
   inner.add(guard, handle, bladeMesh, tip)
+  // slash-trail anchors (game/render/vfx.ts)
+  const bladeBase = new THREE.Object3D()
+  bladeBase.position.y = 0.12
+  const bladeTip = new THREE.Object3D()
+  bladeTip.position.y = 0.69
+  inner.add(bladeBase, bladeTip)
+  if (registerBlade) {
+    vfx.blade.base = bladeBase
+    vfx.blade.tip = bladeTip
+  }
   // energy bow (ranged slot): glowing limbs along the grip axis plus a string
   const bowMat = new THREE.MeshStandardMaterial({ color: '#c9f9ff', emissive: '#4fe0ff', emissiveIntensity: 1.6, toneMapped: false })
   const bow = new THREE.Group()
@@ -53,7 +63,7 @@ function makeProps() {
   bow.visible = false
   const artifact = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), artifactMat)
   artifact.scale.set(0.022, 0.022, 0.012)
-  return { sword, artifact, blade, artifactMat, bow, bowMat }
+  return { sword, artifact, blade, artifactMat, bow, bowMat, bladeBase, bladeTip }
 }
 
 let _props = null
@@ -80,7 +90,8 @@ export default function Player() {
   const blob = tier(useGame((s) => s.settings.quality)).blobShadows
   const gltf = useGLTF(MODEL_URL)
   const props = getProps()
-  const rig = useMemo(() => setupRen(gltf.scene, { sword: props.sword, artifact: props.artifact }), [gltf, props])
+  // the player uses the protagonist preset; Ren Arata himself is Boss 01 (Phase 06)
+  const rig = useMemo(() => setupRen(gltf.scene, { sword: props.sword, artifact: props.artifact, palette: 'protagonist' }), [gltf, props])
 
   useEffect(() => {
     const b = body.current

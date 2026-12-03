@@ -24,6 +24,9 @@ export const defaultProgress = () => ({
   checkpoint: 'glade',
   playTime: 0,
   kills: 0,
+  // Phase 06: arena progression
+  bossesDefeated: {},
+  abilities: {},
 })
 
 const loadSettings = () => {
@@ -69,6 +72,8 @@ export const useGame = create((set, get) => ({
   toasts: [],
   boss: null,
   bossTitle: null,
+  arena: null, // active arena id (game/arena/ArenaManager.ts)
+  arenaHud: null,
   torchLit: [false, false, false, false],
   gateOpen: false,
   plateDown: false,

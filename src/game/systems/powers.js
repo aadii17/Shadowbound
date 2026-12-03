@@ -1,3 +1,4 @@
+import { space } from '../space'
 import * as THREE from 'three'
 import { G, uid } from '../world'
 import { input } from '../input'
@@ -152,6 +153,8 @@ export function releaseTk(throwIt = false) {
 }
 
 export function updatePowers(dt) {
+  // world powers rely on the globe (terrain-following fire, TK props): off inside arenas until the Phase 07 loadout
+  if (space.mode === 'arena') return
   const p = G.player
   const st = useGame.getState()
   const eq = st.equipped
