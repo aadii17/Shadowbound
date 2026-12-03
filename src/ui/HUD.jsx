@@ -320,8 +320,29 @@ function CombatHud() {
   )
 }
 
+/** loadout ability slots (arenas): radial cooldown, energy feedback */
+function AbilitySlots() {
+  const hud = useGame((s) => s.hud)
+  const list = hud.abil || []
+  return (
+    <div className="hud-abilities">
+      <div className="slots">
+        {list.map((a, i) => (
+          <div key={i} className={`slot ab-slot ${a.id ? 'owned' : 'locked'} ${a.id && !a.afford ? 'broke' : ''} ${a.casting ? 'equipped' : ''}`} style={{ '--c': a.color || '#8f7bff' }} title={a.name || 'Empty'}>
+            <div className="slot-icon">{a.id ? <AbilityIcon id={a.id} size={30} /> : null}</div>
+            {a.frac > 0 && <div className="ab-cd" style={{ '--p': a.frac * 360 + 'deg' }} />}
+            {a.frac > 0 && <span className="ab-cd-num">{Math.ceil(a.cd)}</span>}
+            <span className="slot-key">{i + 1}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 import LockIndicator from './LockIndicator'
 import ArenaHud from './ArenaHud'
+import { AbilityIcon } from './AbilityPreview'
 
 export default function HUD() {
   const inArena = useGame((s) => !!s.arena)
@@ -332,7 +353,7 @@ export default function HUD() {
       <LockIndicator />
       <Stats />
       {!inArena && <Compass />}
-      <Abilities />
+      {inArena ? <AbilitySlots /> : <Abilities />}
       {!inArena && <BossBar />}
       <ArenaHud />
       <BossTitle />

@@ -19,6 +19,8 @@ import { SHRINE, FOOTPRINTS, COVER_COLUMNS } from './shrine.layout'
 import { BossStateMachine, createBoss, type BossArena, type BossEntity, type Shade } from '../boss/BossStateMachine'
 import { updateTelegraphs, clearTelegraphs } from '../boss/telegraphs'
 import { REN_BOSS } from '../boss/configs/ren'
+import { unlockAbility } from '../progression/LoadoutManager'
+import { resetAbilities } from '../abilities/AbilityManager'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any
@@ -230,6 +232,7 @@ export function arenaReady() {
   if (arena.phase !== 'loading' || !arena.def) return
   placeAtSpawn()
   spawnBoss()
+  resetAbilities()
   arena.phase = 'intro'
   arena.phaseT = 0
   arena.fightTime = 0
@@ -257,6 +260,7 @@ function beginFight() {
 export function retryArena() {
   if (!arena.def) return
   resetPlayerState()
+  resetAbilities()
   clearTelegraphs()
   clearFx()
   timeFx.clear()
@@ -359,9 +363,9 @@ export function updateArena(dt: number) {
       arena.phaseT = 0
       G.frozenT = 999
       const prog = (st.bossesDefeated || {}) as Record<string, boolean>
-      const abil = (st.abilities || {}) as Record<string, boolean>
-      useGame.setState({ bossesDefeated: { ...prog, [b.cfg.id]: true }, abilities: { ...abil, shadowStep: true } })
-      st.save?.()
+      useGame.setState({ bossesDefeated: { ...prog, [b.cfg.id]: true } })
+      // permanent reward (saved); auto-slotted if a slot is free
+      unlockAbility('shadow_step')
       playMusic('victory')
       sfx('levelup', 0.8)
     } else if (p.dead && p.deadT > 1.4) {

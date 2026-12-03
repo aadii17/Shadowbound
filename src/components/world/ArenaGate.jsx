@@ -55,8 +55,9 @@ export default function ArenaGate() {
       pos: spot.pos.clone().addScaledVector(spot.up, 1),
       radius: 3.2,
       prompt: 'Enter the Forgotten Shrine — Boss: Ren Arata',
-      enabled: () => !useGame.getState().arena,
-      onInteract: () => enterArena('shrine'),
+      enabled: () => !useGame.getState().arena && !useGame.getState().loadoutScreen,
+      // pre-fight loadout first (ui/LoadoutScreen.jsx), which then enters the arena
+      onInteract: () => useGame.setState({ loadoutScreen: { arena: 'shrine' }, prompt: null }),
     }
     if (import.meta.env.DEV) window.__gate = item
     return register(G.interactables, item)

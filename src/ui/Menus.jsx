@@ -1,3 +1,4 @@
+import { LoadoutPanel } from './LoadoutScreen'
 import { timeFx } from '../game/combat/timeScale'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -479,6 +480,7 @@ export function PauseMenu() {
   const tabs = [
     ['resume', 'Resume'],
     ['abilities', 'Abilities'],
+    ['loadout', 'Loadout'],
     ['inventory', 'Inventory'],
     ['map', 'Map'],
     ['settings', 'Settings'],
@@ -512,13 +514,14 @@ export function PauseMenu() {
         {tab === 'resume' && (
           <div className="pause-welcome">
             <h2>Midori Ward</h2>
-            <p className="muted">Take a breath, Ren. The city will wait.</p>
+            <p className="muted">Take a breath. The city will wait.</p>
             <button className="btn primary" onClick={() => choose('resume')}>
               Resume <kbd>Esc</kbd>
             </button>
           </div>
         )}
         {tab === 'abilities' && <AbilitiesTab />}
+        {tab === 'loadout' && <LoadoutPanel />}
         {tab === 'inventory' && <InventoryTab />}
         {tab === 'map' && <MapTab />}
         {tab === 'settings' && <SettingsPanel />}

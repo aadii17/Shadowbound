@@ -6,6 +6,7 @@ import { useGame } from './game/store'
 import { attachInput, input } from './game/input'
 import { sfx } from './game/audio'
 import PerfOverlay from './ui/PerfOverlay'
+import LoadoutScreen from './ui/LoadoutScreen'
 
 export default function App() {
   const screen = useGame((s) => s.screen)
@@ -25,7 +26,7 @@ export default function App() {
         }, 0)
         return
       }
-      if ((e.code === 'Escape' || e.code === 'KeyP') && st.screen === 'play') {
+      if ((e.code === 'Escape' || e.code === 'KeyP') && st.screen === 'play' && !st.loadoutScreen) {
         st.setPaused(!st.paused)
         sfx(st.paused ? 'uiBack' : 'ui', 0.5)
         input.clear()
@@ -45,6 +46,7 @@ export default function App() {
     <div className="app">
       <Game />
       <PerfOverlay quality={quality} />
+      {screen === 'play' && <LoadoutScreen />}
       {(screen === 'play' || screen === 'dead' || screen === 'victory') && <HUD />}
       {screen === 'play' && <Dialog />}
       {screen === 'menu' && <MainMenu />}

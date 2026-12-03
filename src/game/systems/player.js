@@ -5,6 +5,8 @@ import { useGame } from '../store'
 import { projectTangent, clamp, damp } from '../math'
 import { echoBurst } from '../combat'
 import { updateCombat, combatAllows, cancelAttackFor } from '../combat/CombatController'
+import { castSlot, updateAbilities } from '../abilities/AbilityManager'
+import { space } from '../space'
 import { sfx, sfxVar } from '../audio'
 import { burst } from '../fx'
 import { updatePowers } from './powers'
@@ -141,10 +143,16 @@ export function updatePlayer(dt) {
   if (!blocked) {
     // ---- power selection ----
     if (actions.pressed('cyclePower')) st.cyclePower()
-    if (actions.pressed('power1')) st.equip('telekinesis')
-    if (actions.pressed('power2')) st.equip('fire')
-    if (actions.pressed('power3')) st.equip('frost')
-    if (actions.pressed('power4')) st.equip('blink')
+    // 1–4: world powers on the globe, loadout abilities inside arenas (abilities/AbilityManager.ts)
+    const slotKeys = ['power1', 'power2', 'power3', 'power4']
+    if (space.mode === 'arena') {
+      slotKeys.forEach((k, i) => actions.pressed(k) && castSlot(i, _wish, wishLen))
+    } else {
+      if (actions.pressed('power1')) st.equip('telekinesis')
+      if (actions.pressed('power2')) st.equip('fire')
+      if (actions.pressed('power3')) st.equip('frost')
+      if (actions.pressed('power4')) st.equip('blink')
+    }
     if (actions.pressed('potion')) st.usePotion()
 
     // ---- dodge ----
@@ -187,6 +195,7 @@ export function updatePlayer(dt) {
 
   if (!blocked) updatePowers(dt)
 
+  updateAbilities(dt)
   // ---- combat (frame-timed attacks from combat/attacks.config.ts) ----
   updateCombat(dt, blocked, _wish, wishLen)
   if (p.action === 'dodge') {

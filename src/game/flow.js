@@ -12,6 +12,9 @@ import { resetLockOn } from './camera/lockOn'
 import { cameraFx } from './camera/cameraFx'
 import { resetCombat } from './combat/CombatController'
 import { combo } from './combat/targets'
+import { getLoadout } from './progression/LoadoutManager'
+import { abilityReadiness, abilityState, resetAbilities } from './abilities/AbilityManager'
+import { ABILITIES } from './abilities/abilities.config'
 import { R, northAt, projectTangent, surfDist } from './math'
 
 export function checkpointPos(key) {
@@ -39,6 +42,7 @@ export function resetPlayerState() {
   resetLockOn()
   cameraFx.reset()
   resetCombat()
+  resetAbilities()
 }
 
 export function respawn() {
@@ -137,6 +141,13 @@ export function updateHudFast() {
       combo: combo.count,
       comboDmg: combo.damage,
       combatMsg: combo.msgT > 0 ? combo.lastMsg : '',
+      abil: st.arena
+        ? getLoadout().map((id) => {
+            if (!id) return { id: null }
+            const r = abilityReadiness(id)
+            return { id, name: ABILITIES[id].displayName, color: ABILITIES[id].color, cd: r.cd, frac: r.frac, afford: r.affordable, casting: abilityState.cast?.def.id === id }
+          })
+        : null,
       tkTarget: !!G.aim.tkTarget,
       flying: p.mode === 'flight',
       flight: p.flightEnergy,

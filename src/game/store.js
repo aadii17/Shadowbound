@@ -2,8 +2,8 @@ import { create } from 'zustand'
 import { G } from './world'
 import { POWERS, POWER_ORDER, UPGRADES, LORE, FRAGMENTS, xpForLevel } from './data'
 import { sfx, setAudioSettings } from './audio'
+import { saveManager } from './progression/SaveManager'
 
-const SAVE_KEY = 'echobound-save-v1'
 const SETTINGS_KEY = 'echobound-settings-v1'
 
 export const defaultProgress = () => ({
@@ -24,9 +24,10 @@ export const defaultProgress = () => ({
   checkpoint: 'glade',
   playTime: 0,
   kills: 0,
-  // Phase 06: arena progression
+  // Phase 06/07: arena progression, ability unlocks and the four-slot loadout
   bossesDefeated: {},
-  abilities: {},
+  unlocked: {},
+  loadout: null, // null = starter loadout
 })
 
 const loadSettings = () => {
@@ -37,13 +38,7 @@ const loadSettings = () => {
   }
 }
 
-export const hasSave = () => {
-  try {
-    return !!localStorage.getItem(SAVE_KEY)
-  } catch {
-    return false
-  }
-}
+export const hasSave = () => saveManager.exists()
 
 export function derivedStats(s) {
   return {
@@ -73,6 +68,7 @@ export const useGame = create((set, get) => ({
   boss: null,
   bossTitle: null,
   arena: null, // active arena id (game/arena/ArenaManager.ts)
+  loadoutScreen: null, // { arena } while the pre-fight loadout is open
   arenaHud: null,
   torchLit: [false, false, false, false],
   gateOpen: false,
@@ -259,9 +255,7 @@ export const useGame = create((set, get) => ({
     setAudioSettings(settings)
   },
   newGame() {
-    try {
-      localStorage.removeItem(SAVE_KEY)
-    } catch {}
+    saveManager.clear()
     set({
       ...defaultProgress(),
       torchLit: [false, false, false, false],
@@ -278,7 +272,10 @@ export const useGame = create((set, get) => ({
   },
   continueGame() {
     try {
-      const data = JSON.parse(localStorage.getItem(SAVE_KEY))
+      // versioned file with migrations (progression/SaveManager.ts)
+      const file = saveManager.loadSync()
+      if (!file) return false
+      const data = file.progress
       const base = defaultProgress()
       const merged = { ...base }
       for (const k of PERSIST_KEYS) if (data[k] !== undefined) merged[k] = data[k]
@@ -298,7 +295,7 @@ export const useGame = create((set, get) => ({
     const data = {}
     for (const k of PERSIST_KEYS) data[k] = s[k]
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(data))
+      saveManager.saveSync(data)
       set({ saveExists: true })
     } catch {}
   },

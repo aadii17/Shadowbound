@@ -4,6 +4,9 @@
 import { useEffect } from 'react'
 import { useGame } from '../game/store'
 import { skipIntro, retryArena, exitArena } from '../game/arena/ArenaManager'
+import { ABILITIES } from '../game/abilities/abilities.config'
+import { getLoadout } from '../game/progression/LoadoutManager'
+import { AbilityPreview } from './AbilityPreview'
 
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
@@ -24,7 +27,9 @@ export default function ArenaHud() {
       window.removeEventListener('mousedown', onClick)
     }
   }, [phase])
+  useGame((s) => s.loadout)
   if (!hud) return null
+  const slotted = getLoadout().indexOf('shadow_step')
   const k = Math.max(0, hud.hp / hud.max)
   const post = Math.min(1, hud.posture / hud.maxPosture)
   const punish = hud.state === 'recovery' || hud.state === 'stagger'
@@ -74,8 +79,12 @@ export default function ArenaHud() {
           </div>
           <div className="ar-reward">
             <div className="ar-reward-k">New ability unlocked</div>
-            <div className="ar-reward-name">Shadow Step</div>
-            <div className="ar-reward-desc">Short-range shadow teleport, about 8 m, 6 s cooldown, i-frames on exit. Equip it in your loadout.</div>
+            <AbilityPreview id="shadow_step" width={300} height={140} />
+            <div className="ar-reward-name">{ABILITIES.shadow_step.displayName}</div>
+            <div className="ar-reward-desc">{ABILITIES.shadow_step.description}</div>
+            <div className="ar-reward-meta">
+              {ABILITIES.shadow_step.range} m · {ABILITIES.shadow_step.cooldown} s cooldown · {ABILITIES.shadow_step.energyCost} energy · {slotted >= 0 ? 'equipped in slot ' + (slotted + 1) : 'equip it in the loadout'}
+            </div>
           </div>
           <button onClick={exitArena}>Return to the world (Enter)</button>
         </div>

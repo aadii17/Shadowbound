@@ -442,6 +442,11 @@ export function resolveIncoming(amount: number, fromPos: THREE.Vector3 | null, s
       return { result: 'blocked', amount: Math.max(0, Math.round(amount * COMBAT.guardChip)) }
     }
   }
+  // Guard Ward ability: flat damage reduction while the barrier is up
+  if (p.wardT > 0) {
+    burst(_w.copy(p.pos).addScaledVector(p.up, 0.4), { count: 10, color: '#a6ffcf', color2: '#ffffff', speed: 4, life: 0.3, size: 0.1 })
+    return { result: 'hit', amount: Math.max(1, Math.round(amount * (1 - (p.wardReduction ?? 0.6)))) }
+  }
   return { result: 'hit', amount }
 }
 
