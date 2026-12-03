@@ -41,7 +41,7 @@ function mesh(geo, mat, pos, rot = [0, 0, 0], scale = [1, 1, 1]) {
 function buildOutfit(style, a, sockets, add) {
   if (style === 'haori') {
     // open-front overcoat: upper shell on the chest, skirt panels on the hips
-    const coat = toon(a.outfit.coat, { side: THREE.DoubleSide })
+    const coat = toon(a.outfit.overlay || a.outfit.coat, { side: THREE.DoubleSide })
     const trim = toon(a.outfit.trim, { side: THREE.DoubleSide, rimStrength: 0.15 })
     const upper = new THREE.CylinderGeometry(0.21, 0.27, 0.46, 18, 1, true, Math.PI * 0.2, Math.PI * 1.6)
     add('chest', mesh(upper, coat, [0, 1.2, -0.01]))
@@ -55,7 +55,7 @@ function buildOutfit(style, a, sockets, add) {
       add(s > 0 ? 'arm_L' : 'arm_R', mesh(sleeve, coat, [s * 0.33, 1.3, 0], [0, 0, s * 1.2]))
     }
   } else if (style === 'armored') {
-    const plate = toon(dark(a.outfit.coat, 1.6), { rimStrength: 0.55, rimColor: '#ffffff' })
+    const plate = toon(a.outfit.overlay && a.outfit.overlay !== a.outfit.coat ? a.outfit.overlay : dark(a.outfit.coat, 1.6), { rimStrength: 0.55, rimColor: '#ffffff' })
     const trim = toon(a.outfit.trim)
     for (const s of [-1, 1]) {
       const pauldron = new THREE.SphereGeometry(0.1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2)

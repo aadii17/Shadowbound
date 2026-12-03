@@ -86,6 +86,8 @@ export interface Hittable {
   takeDamage(amount: number, element: string, contact: THREE.Vector3, from: THREE.Vector3): number
   /** optional: a parry staggers the attacker */
   onParried?(): void
+  /** optional: rooted in place (Wisteria Bind) */
+  root?(seconds: number): void
 }
 
 const extra: Hittable[] = []
@@ -118,6 +120,10 @@ export function enemyHittable(e: Any): Hittable {
       onParried: () => {
         e.cb.staggerT = Math.max(e.cb.staggerT, 1.2)
         e.hitT = Math.max(e.hitT, 1.2)
+      },
+      root: (s) => {
+        e.cb.staggerT = Math.max(e.cb.staggerT, s)
+        e.hitT = Math.max(e.hitT, s)
       },
     }
     enemyAdapters.set(e, h)

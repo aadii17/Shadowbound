@@ -12,12 +12,15 @@ import { blockedByCity, insideSite } from '../../game/city'
 import { quatFromUpForward, projectTangent } from '../../game/math'
 import { createToonMaterial } from '../../game/render/toonMaterial'
 import { enterArena } from '../../game/arena/ArenaManager'
+import { ARENAS } from '../../game/arena/arena.config'
+
+const BOSS_NAMES = { ren: 'Ren Arata', kurohana: 'Kurohana Ren' }
 
 export const ARENA_DEV = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('arena') : null
 
-function findSpot() {
-  const f = SITES.glade.frame
-  for (const r of [12.5, 14, 16, 18.5]) {
+function findSpot(def) {
+  const f = SITES[def.gate.site].frame
+  for (const r of def.gate.ring) {
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2 + 0.3
       const w = f.toWorld(Math.cos(a) * r, 0, Math.sin(a) * r)
@@ -36,8 +39,9 @@ function findSpot() {
   return { pos, up: pos.clone().normalize(), fwd: projectTangent(f.toWorld(0, 0, 0).sub(pos), pos.clone().normalize()).normalize() }
 }
 
-export default function ArenaGate() {
-  const spot = useMemo(findSpot, [])
+export default function ArenaGate({ arenaId = 'shrine' }) {
+  const def = ARENAS[arenaId]
+  const spot = useMemo(() => findSpot(def), [def])
   const group = useRef(null)
   const swirl = useRef(null)
   const quat = useMemo(() => quatFromUpForward(spot.up, spot.fwd), [spot])
@@ -45,7 +49,7 @@ export default function ArenaGate() {
     () => ({
       post: createToonMaterial({ color: '#4a2436', shadowTint: '#2a1a3a', rimStrength: 0.3 }),
       beam: createToonMaterial({ color: '#1d1a28', rimStrength: 0.2 }),
-      portal: new THREE.MeshBasicMaterial({ color: new THREE.Color('#6a4cff').multiplyScalar(1.6), transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }),
+      portal: new THREE.MeshBasicMaterial({ color: new THREE.Color(def.gate.color).multiplyScalar(1.6), transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }),
       core: new THREE.MeshBasicMaterial({ color: '#0b0716', transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }),
     }),
     []
@@ -54,19 +58,20 @@ export default function ArenaGate() {
     const item = {
       pos: spot.pos.clone().addScaledVector(spot.up, 1),
       radius: 3.2,
-      prompt: 'Enter the Forgotten Shrine — Boss: Ren Arata',
+      prompt: 'Enter the ' + def.name + ' — Boss: ' + (BOSS_NAMES[def.boss] || def.boss),
       enabled: () => !useGame.getState().arena && !useGame.getState().loadoutScreen,
       // pre-fight loadout first (ui/LoadoutScreen.jsx), which then enters the arena
-      onInteract: () => useGame.setState({ loadoutScreen: { arena: 'shrine' }, prompt: null }),
+      onInteract: () => useGame.setState({ loadoutScreen: { arena: arenaId }, prompt: null }),
     }
-    if (import.meta.env.DEV) window.__gate = item
+    if (import.meta.env.DEV) (window.__gates = window.__gates || {})[arenaId] = item
+    if (import.meta.env.DEV && arenaId === 'shrine') window.__gate = item
     return register(G.interactables, item)
-  }, [spot])
+  }, [spot, arenaId, def])
   // ?arena=shrine jumps straight in once play has started (testing)
   const auto = useRef(false)
   useFrame((state) => {
     if (swirl.current) swirl.current.rotation.z = state.clock.elapsedTime * 0.8
-    if (ARENA_DEV && !auto.current && G.mode === 'play' && G.time > 2 && useGame.getState().screen === 'play') {
+    if (ARENA_DEV === arenaId && !auto.current && G.mode === 'play' && G.time > 2 && useGame.getState().screen === 'play') {
       auto.current = true
       enterArena(ARENA_DEV)
     }
@@ -92,7 +97,7 @@ export default function ArenaGate() {
           <ringGeometry args={[0.9, 1.6, 40, 1, 0, Math.PI * 1.6]} />
         </mesh>
       </group>
-      <pointLight color="#7a5cff" intensity={6} distance={10} decay={2} position={[0, 2.2, 0.8]} />
+      <pointLight color={def.gate.color} intensity={6} distance={10} decay={2} position={[0, 2.2, 0.8]} />
     </group>
   )
 }

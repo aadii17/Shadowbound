@@ -46,7 +46,15 @@ export function AbilityIcon({ id, size = 34, locked = false }) {
             <ellipse cx="11" cy="31" rx="5" ry="1.6" fill={c} opacity="0.5" />
           </>
         )}
-        {!['pulse', 'bolt', 'ward', 'step'].includes(k) && (
+        {k === 'bind' && (
+          <>
+            <path d="M12 32 C10 24 16 22 14 14 M20 32 C20 24 24 20 21 10 M28 32 C30 25 25 21 27 14" />
+            <circle cx="14" cy="13" r="2.2" fill={c} />
+            <circle cx="21" cy="9" r="2.2" fill={c} />
+            <circle cx="27" cy="13" r="2.2" fill={c} />
+          </>
+        )}
+        {!['pulse', 'bolt', 'ward', 'step', 'bind'].includes(k) && (
           <>
             <circle cx="20" cy="20" r="9" />
             <path d="M20 13 V27 M13 20 H27" opacity="0.6" />
@@ -173,6 +181,31 @@ function drawPreview(g, id, t, w, h) {
       g.ellipse(bx, gy - 20 * s, 9 * s, 3 * s, 0, 0, Math.PI * 2)
       g.fill()
       g.shadowBlur = 0
+    }
+  } else if (a?.icon === 'bind') {
+    const x0 = w * 0.22
+    const x1 = w * 0.75
+    figure(g, x0, gy, s, 1, body)
+    // target walks in, vines erupt and hold it
+    const caught = k > 0.35
+    const tx = caught ? x1 : x1 + (0.35 - k) * w * 0.6
+    figure(g, tx, gy, s * 0.85, 0.8, caught ? '#d6cbef' : '#7a6f9a')
+    if (k > 0.25) {
+      const grow = Math.min(1, (k - 0.25) / 0.15)
+      g.strokeStyle = col
+      g.lineWidth = 3 * s
+      for (let i = -2; i <= 2; i++) {
+        g.beginPath()
+        g.moveTo(x1 + i * 7 * s, gy + 12 * s)
+        g.quadraticCurveTo(x1 + i * 12 * s, gy - 10 * s * grow, x1 + i * 4 * s, gy - 30 * s * grow)
+        g.stroke()
+      }
+      g.fillStyle = col
+      for (let i = 0; i < 4; i++) {
+        g.beginPath()
+        g.arc(x1 + (i - 1.5) * 9 * s, gy - 30 * s * grow, 3 * s, 0, Math.PI * 2)
+        g.fill()
+      }
     }
   } else if (a?.icon === 'ward') {
     const x = w * 0.5

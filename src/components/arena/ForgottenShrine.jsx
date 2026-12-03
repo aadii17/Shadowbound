@@ -58,7 +58,7 @@ const teleFrag = /* glsl */ `
     gl_FragColor = vec4(uColor * (1.2 + uP), a * pulse);
   }`
 
-function Telegraphs() {
+export function Telegraphs() {
   const pool = useMemo(
     () =>
       Array.from({ length: TELE_POOL }, () => {
@@ -112,7 +112,7 @@ function Telegraphs() {
 }
 
 // ---------------------------------------------------------------- sky + dust
-function NightSky({ origin }) {
+export function NightSky({ origin }) {
   const mat = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -165,7 +165,7 @@ function NightSky({ origin }) {
   )
 }
 
-function Dust({ origin, count }) {
+export function Dust({ origin, count }) {
   const ref = useRef(null)
   const geo = useMemo(() => {
     const p = new Float32Array(count * 3)

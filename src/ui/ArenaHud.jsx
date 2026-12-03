@@ -29,7 +29,8 @@ export default function ArenaHud() {
   }, [phase])
   useGame((s) => s.loadout)
   if (!hud) return null
-  const slotted = getLoadout().indexOf('shadow_step')
+  const rewardId = hud.reward || 'shadow_step'
+  const slotted = getLoadout().indexOf(rewardId)
   const k = Math.max(0, hud.hp / hud.max)
   const post = Math.min(1, hud.posture / hud.maxPosture)
   const punish = hud.state === 'recovery' || hud.state === 'stagger'
@@ -79,11 +80,11 @@ export default function ArenaHud() {
           </div>
           <div className="ar-reward">
             <div className="ar-reward-k">New ability unlocked</div>
-            <AbilityPreview id="shadow_step" width={300} height={140} />
-            <div className="ar-reward-name">{ABILITIES.shadow_step.displayName}</div>
-            <div className="ar-reward-desc">{ABILITIES.shadow_step.description}</div>
+            <AbilityPreview id={rewardId} width={300} height={140} />
+            <div className="ar-reward-name">{ABILITIES[rewardId].displayName}</div>
+            <div className="ar-reward-desc">{ABILITIES[rewardId].description}</div>
             <div className="ar-reward-meta">
-              {ABILITIES.shadow_step.range} m · {ABILITIES.shadow_step.cooldown} s cooldown · {ABILITIES.shadow_step.energyCost} energy · {slotted >= 0 ? 'equipped in slot ' + (slotted + 1) : 'equip it in the loadout'}
+              {ABILITIES[rewardId].range} m · {ABILITIES[rewardId].cooldown} s cooldown · {ABILITIES[rewardId].energyCost} energy · {slotted >= 0 ? 'equipped in slot ' + (slotted + 1) : 'equip it in the loadout'}
             </div>
           </div>
           <button onClick={exitArena}>Return to the world (Enter)</button>

@@ -163,6 +163,33 @@ function fire(def: AbilityDef, dir: THREE.Vector3) {
       sfx('heal', 0.6, 1.4)
       break
     }
+    case 'wisteria_bind': {
+      // locked target, else the nearest target in front within range
+      let best: Hittable | null = null
+      if (lock.target) best = hittables(_list).find((h) => h.id === lock.target!.id) || null
+      if (!best) {
+        let bd = def.range
+        for (const h of hittables(_list)) {
+          h.center(_c)
+          const d = _c.distanceTo(p.pos)
+          if (d > bd || _w.copy(_c).sub(p.pos).normalize().dot(dir) < 0.5) continue
+          bd = d
+          best = h
+        }
+      }
+      if (!best) {
+        sfx('uiBack', 0.4)
+        break
+      }
+      best.center(_c)
+      const feet = _w.copy(_c).addScaledVector(_up, -0.9)
+      vfx.shockwave(feet, _up, 1.8, def.color, 0.5)
+      for (let i = 0; i < 4; i++) burst(_v.copy(feet).addScaledVector(_up, 0.3 + i * 0.35), { count: 6, color: '#5a3fa8', color2: def.color, speed: 2, life: 0.7, size: 0.15, grav: 0 })
+      best.root?.(def.params?.root ?? 1.2)
+      resolveHit(best, asAttack(def, { reaction: 'flinch', knockback: 0, hitstop: 0.05 }), ctx(), _c.clone())
+      sfx('spore', 0.6, 0.8)
+      break
+    }
     case 'shadow_step': {
       const phys = G.phys as Any
       const dist = def.range

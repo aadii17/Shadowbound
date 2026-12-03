@@ -116,6 +116,29 @@ export const SHRINE = {
   /** playable radius / boundary wall */
   radius: 34,
   wallHeight: 60,
+  /** generic arena-layout fields (see ArenaLayout): ultimate safe zones = lantern pools */
+  get safe() {
+    return lanterns
+  },
+  safeRadius: 3.2,
+  get footprints() {
+    return FOOTPRINTS
+  },
+  get cover() {
+    return COVER_COLUMNS
+  },
+}
+
+/** shape shared by every arena layout table */
+export interface ArenaLayout {
+  blocks: Block[]
+  columns: Column[]
+  safe: Vec3[]
+  safeRadius: number
+  radius: number
+  wallHeight: number
+  footprints: { x: number; z: number; hw: number; hd: number; top: number }[]
+  cover: Column[]
 }
 
 /** 2-D obstacles (x, z, radius) for boss steering */

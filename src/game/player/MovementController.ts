@@ -46,6 +46,7 @@ function groundVelocity(p: P, dt: number, intent: MoveIntent, t: MovementTuning)
   if (p.guarding) target = Math.min(target, 2)
   if (p.action === 'guardBreak') target = 0
   if (p.snaredT > 0) target = 0
+  if (p.slowT > 0) target *= 0.65
   if (p.holding) target = Math.min(target, 4.2)
   if (p.hurtT > 0) {
     target = 0

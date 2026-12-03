@@ -32,7 +32,8 @@ export default function World() {
         <Falls />
         <Landmarks />
         <Arena />
-        <ArenaGate />
+        <ArenaGate arenaId="shrine" />
+        <ArenaGate arenaId="garden" />
         <Enemies />
       </group>
       <Player />

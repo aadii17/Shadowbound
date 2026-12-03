@@ -15,10 +15,12 @@ import { registerLockTarget, resetLockOn } from '../camera/lockOn'
 import { timeFx } from '../combat/timeScale'
 import { vfx } from '../render/vfx'
 import { ARENAS, toArena, type ArenaDef } from './arena.config'
-import { SHRINE, FOOTPRINTS, COVER_COLUMNS } from './shrine.layout'
+import { SHRINE, type ArenaLayout } from './shrine.layout'
+import { GARDEN } from './garden.layout'
 import { BossStateMachine, createBoss, type BossArena, type BossEntity, type Shade } from '../boss/BossStateMachine'
 import { updateTelegraphs, clearTelegraphs } from '../boss/telegraphs'
 import { REN_BOSS } from '../boss/configs/ren'
+import { KUROHANA_BOSS } from '../boss/configs/kurohana'
 import { unlockAbility } from '../progression/LoadoutManager'
 import { resetAbilities } from '../abilities/AbilityManager'
 
@@ -27,7 +29,8 @@ type Any = any
 
 export type ArenaPhase = 'idle' | 'loading' | 'intro' | 'countdown' | 'fight' | 'victory' | 'defeat'
 
-const BOSSES = { ren: REN_BOSS }
+const BOSSES = { ren: REN_BOSS, kurohana: KUROHANA_BOSS }
+export const LAYOUTS: Record<string, ArenaLayout> = { shrine: SHRINE, garden: GARDEN }
 
 /** live mood values the arena component reads (phase / ultimate lighting) */
 export const arenaMood = { dusk: 0, eclipseReady: 0, eclipse: 0 }
@@ -56,11 +59,12 @@ const DOWN = { x: 0, y: -1, z: 0 }
 // ---------------------------------------------------------------- arena queries (Rapier)
 function makeBossArena(def: ArenaDef): BossArena {
   const o = def.origin
+  const L = LAYOUTS[def.layout]
   const flags = () => {
     const r = (G.phys as Any).rapier
     return r.QueryFilterFlags.EXCLUDE_SENSORS | r.QueryFilterFlags.EXCLUDE_DYNAMIC
   }
-  const safe = SHRINE.lanterns.map((l) => ({ x: o.x + l[0], z: o.z + l[2], r: SHRINE.lightPool }))
+  const safe = L.safe.map((l) => ({ x: o.x + l[0], z: o.z + l[2], r: L.safeRadius }))
   return {
     center: o.clone(),
     radius: def.radius,
@@ -93,7 +97,7 @@ function makeBossArena(def: ArenaDef): BossArena {
         p.z = o.z + (_v.z / d) * lim
       }
       // out of the solid buildings unless standing on the roof
-      for (const f of FOOTPRINTS) {
+      for (const f of L.footprints) {
         const lx = p.x - o.x - f.x
         const lz = p.z - o.z - f.z
         if (Math.abs(lx) < f.hw && Math.abs(lz) < f.hd && p.y < o.y + f.top - 0.4) {
@@ -107,7 +111,7 @@ function makeBossArena(def: ArenaDef): BossArena {
     coverPoint(from, near) {
       let best: THREE.Vector3 | null = null
       let bd = Infinity
-      for (const c of COVER_COLUMNS) {
+      for (const c of L.cover) {
         const cx = o.x + c.pos[0]
         const cz = o.z + c.pos[2]
         _w.set(cx - from.x, 0, cz - from.z)
@@ -157,6 +161,7 @@ function syncStore(force = false) {
     line,
     fightTime: arena.fightTime,
     attempts: arena.attempts,
+    reward: arena.def?.reward,
   }
   const prev = st.arenaHud
   if (force || !prev || prev.hp !== hud.hp || prev.phase !== hud.phase || prev.state !== hud.state || prev.line !== hud.line || Math.abs(prev.posture - hud.posture) > 2 || prev.bossPhase !== hud.bossPhase || prev.broken !== hud.broken) useGame.setState({ arenaHud: hud })
@@ -186,6 +191,10 @@ function spawnBoss() {
       center,
       alive: () => !boss.defeated && !boss.hidden && !boss.intro,
       takeDamage: (amount, _el, _contact, from) => sm.damage(amount, from),
+      // Wisteria Bind: 1.2 s, halved on bosses in phase 3 (brief §7)
+      root: (s) => {
+        boss.rootT = Math.max(boss.rootT, boss.phase === 3 ? s * 0.5 : s)
+      },
     }),
     registerLockTarget({ id: 'boss-' + cfg.id, name: cfg.name, radius: 0.65, point: center, alive: () => !boss.defeated && !boss.intro }),
   )
@@ -365,7 +374,7 @@ export function updateArena(dt: number) {
       const prog = (st.bossesDefeated || {}) as Record<string, boolean>
       useGame.setState({ bossesDefeated: { ...prog, [b.cfg.id]: true } })
       // permanent reward (saved); auto-slotted if a slot is free
-      unlockAbility('shadow_step')
+      unlockAbility(arena.def!.reward)
       playMusic('victory')
       sfx('levelup', 0.8)
     } else if (p.dead && p.deadT > 1.4) {

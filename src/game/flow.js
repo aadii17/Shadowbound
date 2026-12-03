@@ -141,6 +141,7 @@ export function updateHudFast() {
       combo: combo.count,
       comboDmg: combo.damage,
       combatMsg: combo.msgT > 0 ? combo.lastMsg : '',
+      blurred: p.blurT > 0,
       abil: st.arena
         ? getLoadout().map((id) => {
             if (!id) return { id: null }

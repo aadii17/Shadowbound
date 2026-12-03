@@ -114,6 +114,8 @@ export function updatePlayer(dt) {
   p.comboWindow = Math.max(0, p.comboWindow - dt)
   p.potionCd = Math.max(0, p.potionCd - dt)
   p.snaredT = Math.max(0, (p.snaredT || 0) - dt)
+  p.slowT = Math.max(0, (p.slowT || 0) - dt)
+  p.blurT = Math.max(0, (p.blurT || 0) - dt)
   p.jumpBuf = Math.max(0, p.jumpBuf - dt)
   for (const k in p.cooldowns) p.cooldowns[k] = Math.max(0, p.cooldowns[k] - dt)
   if (p.dead) p.deadT += dt

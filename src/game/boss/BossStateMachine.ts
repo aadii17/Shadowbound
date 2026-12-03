@@ -15,7 +15,7 @@ import { timeFx } from '../combat/timeScale'
 import { vfx } from '../render/vfx'
 import { burst } from '../fx'
 import { sfx, sfxVar } from '../audio'
-import { telegraph, clearTelegraphs, type Telegraph, type TelegraphKind, type TelegraphOpts } from './telegraphs'
+import { telegraph, clearTelegraphs, insideTelegraph, type Telegraph, type TelegraphKind, type TelegraphOpts } from './telegraphs'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any
@@ -85,11 +85,45 @@ export interface BossConfig {
   phases: BossPhase[]
   move: { walk: number; strafe: number; turn: number; gravity: number }
   tokens: { max: number; start: number }
+  /** preferred distance to the player while observing [normal, low on tokens] */
+  spacing?: [number, number]
+  /** decoy behaviour (Veil Clone style shades) */
+  decoy?: { fireEvery: number; volley(api: BossApi, s: Shade): void; life: number }
+  onShadePopped?(api: BossApi, s: Shade): void
   moves: BossMove[]
   defeatLine: string
   /** called every frame with the api (pattern reading, ambient fx) */
   observe?(api: BossApi, dt: number): void
   onPhase?(api: BossApi, phase: number): void
+}
+
+export interface Hazard {
+  id: number
+  kind: 'line' | 'circle'
+  pos: THREE.Vector3
+  dir: THREE.Vector3
+  length: number
+  width: number
+  radius: number
+  t: number
+  dur: number
+  tick: number
+  tickT: number
+  color: THREE.Color
+  onTick?: (api: BossApi) => void
+  done: boolean
+}
+
+export interface BossShot {
+  pos: THREE.Vector3
+  prev: THREE.Vector3
+  vel: THREE.Vector3
+  radius: number
+  dmg: number
+  life: number
+  color: THREE.Color
+  onHit?: (api: BossApi) => void
+  done: boolean
 }
 
 export interface Shade {
@@ -98,6 +132,10 @@ export interface Shade {
   facing: THREE.Vector3
   t: number
   state: 'appear' | 'aim' | 'lunge' | 'fade'
+  /** lunge = Ren's Shade Clone; decoy = a stationary look-alike that fires (Kurohana's Veil Clone) */
+  kind: 'lunge' | 'decoy'
+  life: number
+  fireT: number
   delay: number
   dir: THREE.Vector3
   hit: boolean
@@ -134,6 +172,11 @@ export interface BossEntity {
   pose: { name: string; t: number }
   glow: number
   shades: Shade[]
+  /** persistent ground effects (vine lanes, mist) and boss projectiles */
+  hazards: Hazard[]
+  shots: BossShot[]
+  /** rooted by the player's Wisteria Bind: can't walk */
+  rootT: number
   defeated: boolean
   defeatT: number
   intro: boolean
@@ -160,7 +203,10 @@ export interface BossApi {
   hitPlayer(dmg: number, from: THREE.Vector3, knock: number): boolean
   /** arc strike in front of the boss */
   strike(range: number, arcDeg: number, dmg: number, knock: number): boolean
-  spawnShade(pos: THREE.Vector3, delay: number): Shade
+  spawnShade(pos: THREE.Vector3, delay: number, kind?: 'lunge' | 'decoy'): Shade
+  /** persistent ground hazard; onTick runs every 	ick s while the player stands inside */
+  hazard(kind: 'line' | 'circle', pos: THREE.Vector3, opts: { dir?: THREE.Vector3; length?: number; width?: number; radius?: number; dur: number; tick?: number; color?: THREE.ColorRepresentation; onTick?: (api: BossApi) => void }): Hazard
+  shoot(from: THREE.Vector3, vel: THREE.Vector3, opts?: { radius?: number; dmg?: number; life?: number; color?: THREE.ColorRepresentation; onHit?: (api: BossApi) => void }): BossShot
   say(line: string): void
   phaseScale(a: number, b: number, c: number): number
 }
@@ -200,6 +246,9 @@ export function createBoss(cfg: BossConfig, spawn: THREE.Vector3, facing: THREE.
     pose: { name: 'intro', t: 0 },
     glow: 0,
     shades: [],
+    hazards: [],
+    shots: [],
+    rootT: 0,
     defeated: false,
     defeatT: 0,
     intro: true,
@@ -293,8 +342,18 @@ export class BossStateMachine {
         if (!ok) return false
         return api.hitPlayer(dmg, b.pos, knock)
       },
-      spawnShade(pos, delay) {
-        const s: Shade = { id: shadeId++, pos: pos.clone(), facing: b.facing.clone(), t: 0, state: 'appear', delay, dir: new THREE.Vector3(), hit: false, dead: false, tele: null, slot: b.shades.length % 3 }
+      hazard(kind, pos, o) {
+        const h: Hazard = { id: shadeId++, kind, pos: pos.clone(), dir: (o.dir || new THREE.Vector3(0, 0, 1)).clone().setY(0).normalize(), length: o.length ?? 8, width: o.width ?? 1.6, radius: o.radius ?? 3, t: 0, dur: o.dur, tick: o.tick ?? 1, tickT: 0, color: new THREE.Color(o.color ?? '#9a6bff'), onTick: o.onTick, done: false }
+        b.hazards.push(h)
+        return h
+      },
+      shoot(from, vel, o = {}) {
+        const s: BossShot = { pos: from.clone(), prev: from.clone(), vel: vel.clone(), radius: o.radius ?? 0.35, dmg: o.dmg ?? 6, life: o.life ?? 3, color: new THREE.Color(o.color ?? '#c8a8ff'), onHit: o.onHit, done: false }
+        b.shots.push(s)
+        return s
+      },
+      spawnShade(pos, delay, kind = 'lunge') {
+        const s: Shade = { id: shadeId++, pos: pos.clone(), facing: b.facing.clone(), t: 0, state: 'appear', delay, dir: new THREE.Vector3(), hit: false, dead: false, tele: null, slot: b.shades.length % 3, kind, life: b.cfg.decoy?.life ?? 10, fireT: delay + 1.2 }
         b.shades.push(s)
         burst(_v.copy(pos).addScaledVector(UP, 1), { count: 16, color: '#3a2a7a', color2: '#8f7bff', speed: 3, life: 0.6, size: 0.22, grav: -1 })
         sfx('tkGrab', 0.4, 0.7)
@@ -454,6 +513,7 @@ export class BossStateMachine {
     b.body.brokenT = Math.max(0, b.body.brokenT - dt)
     b.body.staggerT = 0 // super armour: flinches don't interrupt the boss
     b.vel.set(0, 0, 0)
+    b.rootT = Math.max(0, b.rootT - dt)
 
     // ---- defeat / phase / posture break ----
     if (b.hp <= 0 && !b.defeated) {
@@ -487,7 +547,8 @@ export class BossStateMachine {
         break
       case 'observe': {
         // spacing: drift around the player at mid range, use cover when out of tokens
-        const want = b.tokens < 1.5 ? 9 : 5.5
+        const sp = cfg.spacing ?? [5.5, 9]
+        const want = b.tokens < 1.5 ? sp[1] : sp[0]
         if (b.tokens < 1.5 && b.stateT > 0.6) {
           const cover = this.arena.coverPoint(p.pos, b.pos)
           if (cover) api.walkTo(cover, cfg.move.strafe * ph.speed)
@@ -584,10 +645,50 @@ export class BossStateMachine {
 
     this.integrate(dt)
     this.updateShades(dt)
+    this.updateHazards(dt)
+    this.updateShots(dt)
+  }
+
+  private updateHazards(dt: number) {
+    const b = this.boss
+    const p = G.player as Any
+    for (const h of b.hazards) {
+      h.t += dt
+      h.tickT -= dt
+      if (h.t >= h.dur) h.done = true
+      if (h.done || h.tickT > 0 || !h.onTick) continue
+      if (insideTelegraph(h as unknown as Telegraph, p.pos) && this.api.player.altitude < 2.5) {
+        h.tickT = h.tick
+        h.onTick(this.api)
+      }
+    }
+    for (let i = b.hazards.length - 1; i >= 0; i--) if (b.hazards[i].done) b.hazards.splice(i, 1)
+  }
+
+  private updateShots(dt: number) {
+    const b = this.boss
+    const p = G.player as Any
+    for (const s of b.shots) {
+      if (s.done) continue
+      s.prev.copy(s.pos)
+      s.pos.addScaledVector(s.vel, dt)
+      s.life -= dt
+      _v.copy(p.pos).sub(s.pos)
+      if (_v.length() < s.radius + 0.55) {
+        s.done = true
+        if (damagePlayer(s.dmg, s.prev, 3, this.source)) s.onHit?.(this.api)
+        burst(s.pos, { count: 8, color: '#' + s.color.getHexString(), color2: '#ffffff', speed: 3, life: 0.3, size: 0.1 })
+      } else if (s.life <= 0 || this.arena.blocked(s.prev, s.pos)) {
+        s.done = true
+        burst(s.pos, { count: 5, color: '#' + s.color.getHexString(), speed: 2, life: 0.25, size: 0.08 })
+      }
+    }
+    for (let i = b.shots.length - 1; i >= 0; i--) if (b.shots[i].done) b.shots.splice(i, 1)
   }
 
   private integrate(dt: number) {
     const b = this.boss
+    if (b.rootT > 0) b.vel.set(0, 0, 0)
     b.pos.addScaledVector(b.vel, dt)
     // keep a little personal space from the player
     const p = G.player as Any
@@ -621,6 +722,23 @@ export class BossStateMachine {
       s.t += dt
       _v.copy(p.pos).sub(s.pos).setY(0)
       const d = _v.length()
+      if (s.kind === 'decoy') {
+        // stationary look-alike: faces the player and fires on a rhythm until it expires
+        if (d > 1e-3) s.facing.copy(_v).divideScalar(d)
+        if (s.state === 'appear' && s.t >= 0.5) s.state = 'aim'
+        if (s.state === 'aim') {
+          s.fireT -= dt
+          if (s.fireT <= 0 && b.cfg.decoy) {
+            s.fireT = b.cfg.decoy.fireEvery
+            b.cfg.decoy.volley(this.api, s)
+          }
+          if (s.t > s.life) {
+            s.state = 'fade'
+            s.t = 0
+          }
+        } else if (s.state === 'fade' && s.t > 0.4) s.dead = true
+        continue
+      }
       if (s.state === 'appear') {
         if (d > 1e-3) s.facing.copy(_v).divideScalar(d)
         if (s.t >= 0.6 + s.delay) {
@@ -660,5 +778,6 @@ export class BossStateMachine {
     if (s.tele) s.tele.done = true
     burst(_v.copy(s.pos).addScaledVector(UP, 1), { count: 22, color: '#2a1f5a', color2: '#b9a8ff', speed: 5, life: 0.6, size: 0.2, grav: -1 })
     sfxVar('enemyDie', 0.5, 0.2)
+    this.boss.cfg.onShadePopped?.(this.api, s)
   }
 }

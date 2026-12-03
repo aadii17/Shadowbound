@@ -6,23 +6,28 @@ import { useGame } from '../../game/store'
 import { ARENAS } from '../../game/arena/arena.config'
 import { arenaReady } from '../../game/arena/ArenaManager'
 import ForgottenShrine from './ForgottenShrine'
-import BossRen, { BOSS_MODEL_URL } from './BossRen'
+import WisteriaGarden from './WisteriaGarden'
+import BossRen, { BOSS_VISUALS } from './BossRen'
+
+const SCENES = { shrine: ForgottenShrine, garden: WisteriaGarden }
 
 export default function ArenaRoot() {
   const id = useGame((s) => s.arena)
   const def = id ? ARENAS[id] : null
   useEffect(() => {
-    if (!id) return
+    if (!def) return
+    const url = BOSS_VISUALS[def.boss]?.url
     return () => {
       // free the boss's GLB copy when leaving
-      useGLTF.clear(BOSS_MODEL_URL)
+      if (url) useGLTF.clear(url)
     }
-  }, [id])
+  }, [def])
   if (!def) return null
+  const Scene = SCENES[def.layout]
   return (
     <Suspense fallback={null}>
-      <ForgottenShrine def={def} onReady={arenaReady} />
-      <BossRen />
+      <Scene def={def} onReady={arenaReady} />
+      <BossRen boss={def.boss} />
     </Suspense>
   )
 }

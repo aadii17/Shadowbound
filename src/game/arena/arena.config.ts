@@ -16,6 +16,12 @@ export interface ArenaDef {
   playerSpawn: [number, number, number]
   bossSpawn: [number, number, number]
   mood: { fog: string; fogNear: number; fogFar: number; background: string }
+  /** layout table key (arena/*.layout.ts) */
+  layout: 'shrine' | 'garden'
+  /** ability unlocked on victory (abilities.config.ts) */
+  reward: string
+  /** world entrance: placed on a ring around this site */
+  gate: { site: string; color: string; ring: number[] }
 }
 
 export const ARENAS: Record<string, ArenaDef> = {
@@ -29,6 +35,24 @@ export const ARENAS: Record<string, ArenaDef> = {
     playerSpawn: [0, 1.2, 24],
     bossSpawn: [0, 0, 6],
     mood: { fog: '#151630', fogNear: 18, fogFar: 95, background: '#0a0a18' },
+    layout: 'shrine',
+    reward: 'shadow_step',
+    gate: { site: 'glade', color: '#7a5cff', ring: [12.5, 14, 16, 18.5] },
+  },
+  garden: {
+    id: 'garden',
+    name: 'Wisteria Garden',
+    boss: 'kurohana',
+    origin: new THREE.Vector3(0, 4000, 0),
+    radius: 32,
+    ceiling: 45,
+    playerSpawn: [0, 1.2, 23],
+    bossSpawn: [0, 0, 6],
+    // moonlit lilac, falling petals, soft bloom (brief §8)
+    mood: { fog: '#211b3a', fogNear: 20, fogFar: 100, background: '#0f0c20' },
+    layout: 'garden',
+    reward: 'wisteria_bind',
+    gate: { site: 'falls', color: '#b89cff', ring: [10, 12, 14, 16.5] },
   },
 }
 

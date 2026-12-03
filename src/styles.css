@@ -439,3 +439,7 @@ body.dragging .canvas-wrap canvas { cursor: grabbing; }
 .cc-bg-btn span { font-size: 0.62rem; font-weight: 800; color: #fff; text-shadow: 0 1px 3px #000; }
 .cc-bg-btn.on { border-color: #8f7bff; box-shadow: 0 0 0 2px rgba(106, 76, 255, 0.5); }
 .cc-stage-actions .btn { padding: 7px 12px; font-size: 0.72rem; white-space: nowrap; }
+
+/* Sensory Blur (Kurohana): edges soften, centre stays sharp so telegraphs read */
+.sensory-blur { position: fixed; inset: 0; pointer-events: none; z-index: 3; opacity: 0; transition: opacity 0.35s; backdrop-filter: blur(3px); -webkit-mask-image: radial-gradient(ellipse at center, transparent 38%, #000 78%); mask-image: radial-gradient(ellipse at center, transparent 38%, #000 78%); background: radial-gradient(ellipse at center, transparent 40%, rgba(184, 156, 255, 0.28) 100%); }
+.sensory-blur.on { opacity: 1; }

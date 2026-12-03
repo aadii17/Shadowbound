@@ -21,7 +21,8 @@ export interface Appearance {
   face: { skin: string; brows: Brows; mark: Mark }
   hair: { style: HairStyle; base: string; highlight: string }
   eyes: { shape: EyeShape; iris: string; highlight: Highlight; glow: boolean }
-  outfit: { style: OutfitStyle; coat: string; trim: string; pants: string; boots: string; gloves: string }
+  /** overlay = colour of the haori / armour layer (defaults to the coat) */
+  outfit: { style: OutfitStyle; coat: string; overlay?: string; trim: string; pants: string; boots: string; gloves: string }
   accessories: { earCuff: boolean; mask: boolean; ornament: boolean; foxEars: boolean; charm: boolean; back: BackItem }
   aura: { color: string; fx: AuraFx }
 }
@@ -133,6 +134,7 @@ export function sanitizeAppearance(raw: unknown): Appearance {
     outfit: {
       style: pick(r.outfit?.style, OPTIONS.outfit, d.outfit.style),
       coat: col(r.outfit?.coat, d.outfit.coat),
+      overlay: col(r.outfit?.overlay, col(r.outfit?.coat, d.outfit.coat)),
       trim: col(r.outfit?.trim, d.outfit.trim),
       pants: col(r.outfit?.pants, d.outfit.pants),
       boots: col(r.outfit?.boots, d.outfit.boots),

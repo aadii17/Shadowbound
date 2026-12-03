@@ -344,6 +344,12 @@ import LockIndicator from './LockIndicator'
 import ArenaHud from './ArenaHud'
 import { AbilityIcon } from './AbilityPreview'
 
+/** Kurohana's Sensory Blur: soft edge blur + lilac haze while the player stands in the mist */
+function SensoryBlur() {
+  const on = useGame((s) => s.hud.blurred)
+  return <div className={'sensory-blur' + (on ? ' on' : '')} />
+}
+
 export default function HUD() {
   const inArena = useGame((s) => !!s.arena)
   return (
@@ -356,6 +362,7 @@ export default function HUD() {
       {inArena ? <AbilitySlots /> : <Abilities />}
       {!inArena && <BossBar />}
       <ArenaHud />
+      <SensoryBlur />
       <BossTitle />
       <ChargeMeter />
       <CombatHud />
