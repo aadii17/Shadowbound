@@ -100,6 +100,19 @@ function buildAccessories(a, add) {
       add('head', mesh(new THREE.ConeGeometry(0.02, 0.055, 5), inner, [s * 0.064, 1.795, -0.008], [-0.15, 0, -s * 0.38]), false)
     }
   }
+  if (acc.tail) {
+    // one large fox tail from the small of the back: tapered segments, base colour fading to the highlight
+    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.98, -0.15), new THREE.Vector3(0, 0.82, -0.42), new THREE.Vector3(0.05, 0.62, -0.62), new THREE.Vector3(0.12, 0.48, -0.66), new THREE.Vector3(0.2, 0.42, -0.5)])
+    const n = 7
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1)
+      const p = curve.getPoint(t)
+      const r = 0.07 + Math.sin(Math.PI * Math.min(1, t * 1.15)) * 0.11
+      const col = new THREE.Color(a.hair.base).lerp(new THREE.Color(a.hair.highlight), THREE.MathUtils.smoothstep(t, 0.55, 1))
+      const seg = mesh(new THREE.SphereGeometry(r, 12, 10), toon('#' + col.getHexString(), { rimStrength: 0.45, rimColor: '#ffffff' }), [p.x, p.y, p.z], [0, 0, 0], [1, 1, 1.35])
+      add('hip', seg, i === 0 || i === n - 1)
+    }
+  }
   if (acc.charm) {
     // hanging charm tag at the hip (REF-01 detail)
     const cord = toon('#6a4cff')

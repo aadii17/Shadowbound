@@ -88,7 +88,7 @@ export interface BossConfig {
   /** preferred distance to the player while observing [normal, low on tokens] */
   spacing?: [number, number]
   /** decoy behaviour (Veil Clone style shades) */
-  decoy?: { fireEvery: number; volley(api: BossApi, s: Shade): void; life: number }
+  decoy?: { fireEvery: number; volley(api: BossApi, s: Shade): void; life: number; update?(api: BossApi, s: Shade, dt: number): void }
   onShadePopped?(api: BossApi, s: Shade): void
   moves: BossMove[]
   defeatLine: string
@@ -124,6 +124,11 @@ export interface BossShot {
   color: THREE.Color
   onHit?: (api: BossApi) => void
   done: boolean
+  /** turn toward the player at this rate (rad/s) */
+  homing?: number
+  /** hang in place this long before flying (orbs gathering) */
+  delay?: number
+  kind?: 'petal' | 'orb' | 'fox'
 }
 
 export interface Shade {
@@ -206,7 +211,7 @@ export interface BossApi {
   spawnShade(pos: THREE.Vector3, delay: number, kind?: 'lunge' | 'decoy'): Shade
   /** persistent ground hazard; onTick runs every 	ick s while the player stands inside */
   hazard(kind: 'line' | 'circle', pos: THREE.Vector3, opts: { dir?: THREE.Vector3; length?: number; width?: number; radius?: number; dur: number; tick?: number; color?: THREE.ColorRepresentation; onTick?: (api: BossApi) => void }): Hazard
-  shoot(from: THREE.Vector3, vel: THREE.Vector3, opts?: { radius?: number; dmg?: number; life?: number; color?: THREE.ColorRepresentation; onHit?: (api: BossApi) => void }): BossShot
+  shoot(from: THREE.Vector3, vel: THREE.Vector3, opts?: { radius?: number; dmg?: number; life?: number; color?: THREE.ColorRepresentation; onHit?: (api: BossApi) => void; homing?: number; delay?: number; kind?: 'petal' | 'orb' | 'fox' }): BossShot
   say(line: string): void
   phaseScale(a: number, b: number, c: number): number
 }
@@ -348,7 +353,7 @@ export class BossStateMachine {
         return h
       },
       shoot(from, vel, o = {}) {
-        const s: BossShot = { pos: from.clone(), prev: from.clone(), vel: vel.clone(), radius: o.radius ?? 0.35, dmg: o.dmg ?? 6, life: o.life ?? 3, color: new THREE.Color(o.color ?? '#c8a8ff'), onHit: o.onHit, done: false }
+        const s: BossShot = { pos: from.clone(), prev: from.clone(), vel: vel.clone(), radius: o.radius ?? 0.35, dmg: o.dmg ?? 6, life: o.life ?? 3, color: new THREE.Color(o.color ?? '#c8a8ff'), onHit: o.onHit, done: false, homing: o.homing, delay: o.delay, kind: o.kind ?? 'petal' }
         b.shots.push(s)
         return s
       },
@@ -671,6 +676,19 @@ export class BossStateMachine {
     for (const s of b.shots) {
       if (s.done) continue
       s.prev.copy(s.pos)
+      if (s.delay && s.delay > 0) {
+        s.delay -= dt
+        continue
+      }
+      if (s.homing) {
+        // steer toward the player at a capped turn rate (dodgeable at close range)
+        _w.copy(p.pos).sub(s.pos).normalize()
+        const speed = s.vel.length()
+        _v.copy(s.vel).divideScalar(speed || 1)
+        const ang = Math.acos(THREE.MathUtils.clamp(_v.dot(_w), -1, 1))
+        if (ang > 1e-3) _v.lerp(_w, Math.min(1, (s.homing * dt) / ang)).normalize()
+        s.vel.copy(_v).multiplyScalar(speed)
+      }
       s.pos.addScaledVector(s.vel, dt)
       s.life -= dt
       _v.copy(p.pos).sub(s.pos)
@@ -727,6 +745,7 @@ export class BossStateMachine {
         if (d > 1e-3) s.facing.copy(_v).divideScalar(d)
         if (s.state === 'appear' && s.t >= 0.5) s.state = 'aim'
         if (s.state === 'aim') {
+          b.cfg.decoy?.update?.(this.api, s, dt)
           s.fireT -= dt
           if (s.fireT <= 0 && b.cfg.decoy) {
             s.fireT = b.cfg.decoy.fireEvery

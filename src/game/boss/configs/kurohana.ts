@@ -42,7 +42,10 @@ function petalPuff(pos: THREE.Vector3, k = 1) {
 function root(api: BossApi, seconds: number, dmg: number, from: THREE.Vector3) {
   if (api.hitPlayer(dmg, from, 0)) {
     const p = G.player as Any
+    // brief immunity after each root so lanes / decoys / pillars can't chain-lock the player
+    if ((p.rootImmuneT || 0) > 0) return
     p.snaredT = Math.max(p.snaredT || 0, seconds)
+    p.rootImmuneT = seconds + 1
     if (p.mode === 'flight') p.mode = 'ground'
   }
 }

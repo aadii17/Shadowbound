@@ -10,7 +10,7 @@ export interface Block {
   pos: Vec3 // centre
   size: Vec3
   rot?: Vec3
-  mat: 'stone' | 'wood' | 'roof' | 'plaster' | 'torii' | 'dark'
+  mat: 'stone' | 'wood' | 'roof' | 'plaster' | 'torii' | 'dark' | 'trunk'
   collide?: boolean
   /** blocks the boss's line of sight / counts as cover */
   cover?: boolean

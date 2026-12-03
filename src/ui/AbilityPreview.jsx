@@ -54,7 +54,14 @@ export function AbilityIcon({ id, size = 34, locked = false }) {
             <circle cx="27" cy="13" r="2.2" fill={c} />
           </>
         )}
-        {!['pulse', 'bolt', 'ward', 'step', 'bind'].includes(k) && (
+        {k === 'fox' && (
+          <>
+            <path d="M7 28 C12 16 22 30 30 14" />
+            <path d="M26 12 L31 13 L29 18" />
+            <circle cx="9" cy="29" r="3.2" fill={c} opacity="0.7" />
+          </>
+        )}
+        {!['pulse', 'bolt', 'ward', 'step', 'bind', 'fox'].includes(k) && (
           <>
             <circle cx="20" cy="20" r="9" />
             <path d="M20 13 V27 M13 20 H27" opacity="0.6" />
@@ -206,6 +213,33 @@ function drawPreview(g, id, t, w, h) {
         g.arc(x1 + (i - 1.5) * 9 * s, gy - 30 * s * grow, 3 * s, 0, Math.PI * 2)
         g.fill()
       }
+    }
+  } else if (a?.icon === 'fox') {
+    // curved dash left → right, an orb left behind drifts to the target
+    const x0 = w * 0.18
+    const x1 = w * 0.62
+    const k2 = Math.min(1, k / 0.25)
+    const px = x0 + (x1 - x0) * k2
+    const py = gy - Math.sin(k2 * Math.PI) * 26 * s
+    if (k2 < 1) {
+      g.strokeStyle = col
+      g.lineWidth = 3 * s
+      g.beginPath()
+      g.moveTo(x0, gy - 10 * s)
+      g.quadraticCurveTo((x0 + px) / 2, gy - 40 * s, px, py - 10 * s)
+      g.stroke()
+    }
+    figure(g, px, py, s, 1, body)
+    figure(g, w * 0.88, gy, s * 0.85, k > 0.75 && k < 0.85 ? 1 : 0.45, k > 0.75 && k < 0.85 ? '#ffffff' : '#7a6f9a')
+    if (k > 0.1 && k < 0.8) {
+      const ox = x0 + ((w * 0.88 - x0) * (k - 0.1)) / 0.7
+      g.fillStyle = col
+      g.shadowColor = col
+      g.shadowBlur = 14
+      g.beginPath()
+      g.arc(ox, gy - 18 * s, 7 * s, 0, Math.PI * 2)
+      g.fill()
+      g.shadowBlur = 0
     }
   } else if (a?.icon === 'ward') {
     const x = w * 0.5

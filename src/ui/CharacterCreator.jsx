@@ -34,7 +34,7 @@ const BACKDROPS = {
   dusk: { label: 'Dusk street', bg: ['#2a1a2a', '#e88a5a'], key: '#ffd2a8', keyI: 2.6, fill: ['#8a6aa8', '#2a1a22'], fillI: 0.9, rim: '#ffb36b' },
   studio: { label: 'Studio', bg: ['#2b2d36', '#6b6e7a'], key: '#ffffff', keyI: 2.2, fill: ['#b8bcc6', '#3a3c44'], fillI: 1.0, rim: '#ffffff' },
 }
-const HAIR_LABEL = { tousled: 'Tousled', swept: 'Swept back', spiky: 'Spiky', long: 'Long + topknot', bob: 'Bob' }
+const HAIR_LABEL = { tousled: 'Tousled', swept: 'Swept back', spiky: 'Spiky', long: 'Long + topknot', bob: 'Bob', tied: 'Tied bun' }
 
 // ---------------------------------------------------------------- 2-D thumbnails
 function drawThumb(g, kind, v, a, w, h) {
@@ -65,10 +65,11 @@ function drawThumb(g, kind, v, a, w, h) {
       swept: [[-0.22, 0.02], [-0.24, -0.2], [-0.1, -0.34], [0.14, -0.36], [0.3, -0.26], [0.36, -0.1], [0.24, 0.0], [0.2, -0.16], [-0.12, -0.16]],
       spiky: [[-0.24, 0.0], [-0.34, -0.2], [-0.2, -0.24], [-0.22, -0.42], [-0.06, -0.3], [0.0, -0.46], [0.08, -0.3], [0.22, -0.42], [0.2, -0.24], [0.34, -0.2], [0.24, 0.0], [0.1, -0.12], [-0.1, -0.12]],
       long: [[-0.26, 0.4], [-0.27, -0.2], [-0.12, -0.34], [0.12, -0.34], [0.27, -0.2], [0.26, 0.4], [0.18, 0.4], [0.18, -0.06], [0.04, -0.14], [-0.04, -0.14], [-0.18, -0.06], [-0.18, 0.4]],
+      tied: [[-0.24, 0.06], [-0.26, -0.18], [-0.14, -0.32], [0.1, -0.34], [0.26, -0.18], [0.24, 0.06], [0.14, -0.08], [0, -0.12], [-0.14, -0.08]],
       bob: [[-0.26, 0.16], [-0.27, -0.2], [-0.12, -0.34], [0.12, -0.34], [0.27, -0.2], [0.26, 0.16], [0.18, 0.16], [0.2, -0.08], [-0.2, -0.08], [-0.18, 0.16]],
     }
     spikes(shapes[v], c)
-    if (v === 'long') {
+    if (v === 'long' || v === 'tied') {
       g.fillStyle = c
       g.beginPath()
       g.arc(cx, cy - h * 0.4, h * 0.07, 0, Math.PI * 2)
@@ -505,6 +506,7 @@ export default function CharacterCreator() {
               <Toggle label="Fox half-mask" on={app.accessories.mask} onClick={() => set('accessories.mask', !app.accessories.mask)} />
               <Toggle label="Wisteria ornament" on={app.accessories.ornament} onClick={() => set('accessories.ornament', !app.accessories.ornament)} />
               <Toggle label="Fox ears" on={app.accessories.foxEars} onClick={() => set('accessories.foxEars', !app.accessories.foxEars)} />
+              <Toggle label="Fox tail" on={!!app.accessories.tail} onClick={() => set('accessories.tail', !app.accessories.tail)} />
               <Toggle label="Hip charm" on={app.accessories.charm} onClick={() => set('accessories.charm', !app.accessories.charm)} />
             </div>
             <div className="cc-sub">Back item</div>

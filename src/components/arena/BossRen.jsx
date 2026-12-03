@@ -15,12 +15,17 @@ import { arena } from '../../game/arena/ArenaManager'
 import { SlashTrail } from '../fx/CombatVfx'
 import { applyAppearance } from '../actors/appearanceRig'
 import { KUROHANA_LOOK } from '../../game/boss/configs/kurohana'
+import { KIRIKO_LOOK } from '../../game/boss/configs/kiriko'
+import { addOutlines } from '../../game/render/outline'
+import { SpiritFox } from './SpiritFox'
 
 // a separate URL gives each boss its own parsed copy of the GLB (the player keeps theirs)
 export const BOSS_VISUALS = {
   ren: { url: '/models/ren.glb?boss=ren', look: null, shade: 'ghost', trail: '#8a3cff', sword: true },
   // decoys are full mirror copies; the tell is that only the real Kurohana casts a shadow
   kurohana: { url: '/models/ren.glb?boss=kurohana', look: KUROHANA_LOOK, shade: 'mirror', trail: '#b89cff', sword: false },
+  // the real Kiriko carries a faint red rim light; her decoys don't (works at every quality tier)
+  kiriko: { url: '/models/ren.glb?boss=kiriko', look: KIRIKO_LOOK, shade: 'mirror', trail: '#ba5dff', sword: false, rim: '#ff4a5a', fox: true },
 }
 export const BOSS_MODEL_URL = BOSS_VISUALS.ren.url
 const UP = new THREE.Vector3(0, 1, 0)
@@ -59,6 +64,17 @@ export default function BossRen({ boss = 'ren' }) {
     })
   }, [rig, vis])
 
+  // red rim tell: a thin additive outline on the real boss only, added after the decoys were cloned
+  useEffect(() => {
+    if (!vis.rim) return
+    const ol = addOutlines(rig.scene, { color: vis.rim, width: 0.0045, exclude: /_outline$|^REN_eye/ })
+    ol.material.transparent = true
+    ol.material.opacity = 0.7
+    ol.material.blending = THREE.AdditiveBlending
+    ol.material.depthWrite = false
+    return () => ol.remove()
+  }, [rig, vis])
+
   useEffect(() => {
     // Ren holds the sword permanently; Kurohana fights with magic (no blade)
     props.sword.visible = vis.sword
@@ -73,7 +89,8 @@ export default function BossRen({ boss = 'ren' }) {
     const dt = Math.min(delta, 1 / 20)
     const t = state.clock.elapsedTime
     // ---- boss ----
-    r.visible = !b.hidden
+    // Kiriko's ultimate swaps the humanoid for the spirit fox
+    r.visible = !b.hidden && b.form !== 'fox'
     r.position.copy(b.pos)
     // shadow step: sink into the floor as it fades
     r.position.y -= (1 - b.alpha) * 1.6
@@ -118,6 +135,7 @@ export default function BossRen({ boss = 'ren' }) {
       {shades.map((s, i) => (
         <primitive key={i} object={s.scene} />
       ))}
+      {vis.fox && <SpiritFox />}
       {vis.sword && <SlashTrail active={swinging} base={props.bladeBase} tip={props.bladeTip} color={vis.trail} />}
     </>
   )

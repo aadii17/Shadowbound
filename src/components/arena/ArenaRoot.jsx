@@ -7,9 +7,10 @@ import { ARENAS } from '../../game/arena/arena.config'
 import { arenaReady } from '../../game/arena/ArenaManager'
 import ForgottenShrine from './ForgottenShrine'
 import WisteriaGarden from './WisteriaGarden'
+import Spiritwood from './Spiritwood'
 import BossRen, { BOSS_VISUALS } from './BossRen'
 
-const SCENES = { shrine: ForgottenShrine, garden: WisteriaGarden }
+const SCENES = { shrine: ForgottenShrine, garden: WisteriaGarden, spiritwood: Spiritwood }
 
 export default function ArenaRoot() {
   const id = useGame((s) => s.arena)

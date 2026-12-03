@@ -88,8 +88,9 @@ export function Shots() {
   const meshes = useMemo(() => {
     const geo = new THREE.IcosahedronGeometry(1, 0)
     geo.scale(1, 0.35, 1.6)
-    return Array.from({ length: SHOT_POOL }, () => {
-      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }))
+    const ball = new THREE.SphereGeometry(1, 12, 10)
+    return Array.from({ length: SHOT_POOL * 2 }, (_, i) => {
+      const m = new THREE.Mesh(i < SHOT_POOL ? geo : ball, new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }))
       m.visible = false
       m.frustumCulled = false
       return m
@@ -104,17 +105,24 @@ export function Shots() {
     if (!g.children.length) g.add(...meshes)
     const list = arena.boss?.shots || []
     let i = 0
+    let j = SHOT_POOL
     for (const s of list) {
-      if (i >= SHOT_POOL) break
-      const m = meshes[i++]
+      const round = s.kind === 'orb' || s.kind === 'fox'
+      if (round ? j >= SHOT_POOL * 2 : i >= SHOT_POOL) continue
+      const m = meshes[round ? j++ : i++]
       m.visible = true
       m.position.copy(s.pos)
       m.quaternion.setFromUnitVectors(z, d.copy(s.vel).normalize())
-      m.rotateZ(state.clock.elapsedTime * 8 + i)
-      m.scale.setScalar(s.radius * 0.8)
-      m.material.color.copy(s.color).multiplyScalar(1.8)
+      if (s.kind === 'fox') m.scale.set(s.radius * 0.7, s.radius * 0.75, s.radius * 2)
+      else if (s.kind === 'orb') m.scale.setScalar(s.radius * (0.85 + Math.sin(state.clock.elapsedTime * 12 + j) * 0.12))
+      else {
+        m.rotateZ(state.clock.elapsedTime * 8 + i)
+        m.scale.setScalar(s.radius * 0.8)
+      }
+      m.material.color.copy(s.color).multiplyScalar(s.kind === 'petal' ? 1.8 : 2.4)
     }
     for (; i < SHOT_POOL; i++) meshes[i].visible = false
+    for (; j < SHOT_POOL * 2; j++) meshes[j].visible = false
   })
   return <group ref={group} />
 }

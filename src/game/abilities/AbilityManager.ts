@@ -22,6 +22,8 @@ const FPS = 60
 
 export const abilityState = {
   cooldowns: {} as Record<string, number>,
+  /** curved dash in progress (Foxfire Dash) */
+  dash: null as null | { from: THREE.Vector3; ctrl: THREE.Vector3; to: THREE.Vector3; t: number; dur: number },
   cast: null as null | { def: AbilityDef; t: number; fired: boolean; dir: THREE.Vector3 },
 }
 if (import.meta.env && import.meta.env.DEV) (window as Any).__abilities = abilityState
@@ -163,6 +165,42 @@ function fire(def: AbilityDef, dir: THREE.Vector3) {
       sfx('heal', 0.6, 1.4)
       break
     }
+    case 'foxfire_dash': {
+      const phys = G.phys as Any
+      const dist = def.range
+      let free = dist
+      if (phys.world && phys.rapier) {
+        if (!(G as Any)._stepProbe) (G as Any)._stepProbe = new phys.rapier.Ball(0.4)
+        const flags = phys.rapier.QueryFilterFlags.EXCLUDE_SENSORS
+        const hit = phys.world.castShape(_w.copy(p.pos).addScaledVector(_up, 0.2), { x: 0, y: 0, z: 0, w: 1 }, dir, (G as Any)._stepProbe, 0, dist, true, flags, undefined, undefined, phys.body || undefined)
+        if (hit) free = Math.max(0, hit.time_of_impact - 0.3)
+      }
+      const from = p.pos.clone()
+      const to = p.pos.clone().addScaledVector(dir, free)
+      // bend the path to the side you are steering (or alternate)
+      const side = (abilityState as Any).side = -((abilityState as Any).side || 1)
+      const ctrl = from.clone().lerp(to, 0.5).add(new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(side * (def.params?.bend ?? 3) * (free / dist)))
+      abilityState.dash = { from, ctrl, to, t: 0, dur: def.params?.dashTime ?? 0.24 }
+      p.iframes = Math.max(p.iframes, def.params?.iframes ?? 0.25)
+      // the foxfire orb left behind drifts at the nearest target
+      let target: Hittable | null = null
+      let bd = 20
+      for (const h of hittables(_list)) {
+        h.center(_c)
+        const d = _c.distanceTo(from)
+        if (d < bd) {
+          bd = d
+          target = h
+        }
+      }
+      const aim = target ? target.center(_c).sub(from).normalize() : dir.clone()
+      fireBolt(asAttack(def, { projectile: { speed: def.params?.orbSpeed ?? 7, gravity: 0, range: 18, radius: 0.55, pierce: false, color: def.color, length: 0.6 }, reaction: 'stagger', knockback: 5 }), from.clone().addScaledVector(_up, 0.4), aim, ctx())
+      burst(_v.copy(from), { count: 14, color: def.color, color2: '#ffffff', speed: 3, life: 0.5, size: 0.14, grav: -1 })
+      cameraFx.fovPunch(5, 0.25)
+      sfxVar('dodge', 0.7, 0.1)
+      sfx('ignite', 0.4, 1.8)
+      break
+    }
     case 'wisteria_bind': {
       // locked target, else the nearest target in front within range
       let best: Hittable | null = null
@@ -221,6 +259,19 @@ export function updateAbilities(dt: number) {
   const p = G.player as Any
   for (const k in abilityState.cooldowns) abilityState.cooldowns[k] = Math.max(0, abilityState.cooldowns[k] - dt)
   p.wardT = Math.max(0, (p.wardT || 0) - dt)
+  // curved dash: move along a quadratic arc
+  const d = abilityState.dash
+  if (d) {
+    d.t += dt
+    const k = Math.min(1, d.t / d.dur)
+    const a = (1 - k) * (1 - k)
+    const b2 = 2 * (1 - k) * k
+    const c2 = k * k
+    p.pos.set(a * d.from.x + b2 * d.ctrl.x + c2 * d.to.x, a * d.from.y + b2 * d.ctrl.y + c2 * d.to.y, a * d.from.z + b2 * d.ctrl.z + c2 * d.to.z)
+    ;(G.phys as Any).body?.setTranslation(p.pos, true)
+    if (Math.random() < 0.8) burst(_v.copy(p.pos), { count: 2, color: '#9fd8ff', color2: '#ffffff', speed: 1, life: 0.35, size: 0.12, grav: 0 })
+    if (k >= 1) abilityState.dash = null
+  }
   const c = abilityState.cast
   if (!c) return
   if (p.dead || p.hurtT > 0) {
@@ -239,6 +290,7 @@ export function updateAbilities(dt: number) {
 }
 
 export function resetAbilities() {
+  abilityState.dash = null
   abilityState.cooldowns = {}
   abilityState.cast = null
 }

@@ -14,7 +14,7 @@ import { createToonMaterial } from '../../game/render/toonMaterial'
 import { enterArena } from '../../game/arena/ArenaManager'
 import { ARENAS } from '../../game/arena/arena.config'
 
-const BOSS_NAMES = { ren: 'Ren Arata', kurohana: 'Kurohana Ren' }
+const BOSS_NAMES = { ren: 'Ren Arata', kurohana: 'Kurohana Ren', kiriko: 'Kiriko' }
 
 export const ARENA_DEV = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('arena') : null
 

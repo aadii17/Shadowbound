@@ -17,10 +17,12 @@ import { vfx } from '../render/vfx'
 import { ARENAS, toArena, type ArenaDef } from './arena.config'
 import { SHRINE, type ArenaLayout } from './shrine.layout'
 import { GARDEN } from './garden.layout'
+import { SPIRITWOOD } from './spiritwood.layout'
 import { BossStateMachine, createBoss, type BossArena, type BossEntity, type Shade } from '../boss/BossStateMachine'
 import { updateTelegraphs, clearTelegraphs } from '../boss/telegraphs'
 import { REN_BOSS } from '../boss/configs/ren'
 import { KUROHANA_BOSS } from '../boss/configs/kurohana'
+import { KIRIKO_BOSS } from '../boss/configs/kiriko'
 import { unlockAbility } from '../progression/LoadoutManager'
 import { resetAbilities } from '../abilities/AbilityManager'
 
@@ -29,8 +31,8 @@ type Any = any
 
 export type ArenaPhase = 'idle' | 'loading' | 'intro' | 'countdown' | 'fight' | 'victory' | 'defeat'
 
-const BOSSES = { ren: REN_BOSS, kurohana: KUROHANA_BOSS }
-export const LAYOUTS: Record<string, ArenaLayout> = { shrine: SHRINE, garden: GARDEN }
+const BOSSES = { ren: REN_BOSS, kurohana: KUROHANA_BOSS, kiriko: KIRIKO_BOSS }
+export const LAYOUTS: Record<string, ArenaLayout> = { shrine: SHRINE, garden: GARDEN, spiritwood: SPIRITWOOD }
 
 /** live mood values the arena component reads (phase / ultimate lighting) */
 export const arenaMood = { dusk: 0, eclipseReady: 0, eclipse: 0 }

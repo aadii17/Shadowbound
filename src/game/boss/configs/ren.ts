@@ -286,7 +286,9 @@ const shadowSnare: BossMove = {
       if (insideTelegraph(s.tele, api.player.pos) && api.player.altitude < 2.5) {
         if (api.hitPlayer(T.snare.dmg, s.tele.pos, 0)) {
           const p = G.player as Any
+          if ((p.rootImmuneT || 0) > 0) return false
           p.snaredT = T.snare.root
+          p.rootImmuneT = T.snare.root + 1
           if (p.mode === 'flight') p.mode = 'ground'
           useGame.getState().toast('Snared!', 'Dodge out of the dark circles before they close.', 'locked')
         }

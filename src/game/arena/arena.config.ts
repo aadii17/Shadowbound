@@ -17,7 +17,7 @@ export interface ArenaDef {
   bossSpawn: [number, number, number]
   mood: { fog: string; fogNear: number; fogFar: number; background: string }
   /** layout table key (arena/*.layout.ts) */
-  layout: 'shrine' | 'garden'
+  layout: 'shrine' | 'garden' | 'spiritwood'
   /** ability unlocked on victory (abilities.config.ts) */
   reward: string
   /** world entrance: placed on a ring around this site */
@@ -53,6 +53,21 @@ export const ARENAS: Record<string, ArenaDef> = {
     layout: 'garden',
     reward: 'wisteria_bind',
     gate: { site: 'falls', color: '#b89cff', ring: [10, 12, 14, 16.5] },
+  },
+  spiritwood: {
+    id: 'spiritwood',
+    name: 'Spiritwood',
+    boss: 'kiriko',
+    origin: new THREE.Vector3(0, 5000, 0),
+    radius: 33,
+    ceiling: 45,
+    playerSpawn: [0, 1.2, 25],
+    bossSpawn: [0, 0, 4],
+    // heavy fog, foxfire glows, lantern pools of light (brief §8)
+    mood: { fog: '#141a2a', fogNear: 9, fogFar: 62, background: '#0a0d18' },
+    layout: 'spiritwood',
+    reward: 'foxfire_dash',
+    gate: { site: 'mirrors', color: '#ff6b4a', ring: [13, 15, 17] },
   },
 }
 

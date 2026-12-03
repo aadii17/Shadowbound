@@ -34,6 +34,7 @@ export default function World() {
         <Arena />
         <ArenaGate arenaId="shrine" />
         <ArenaGate arenaId="garden" />
+        <ArenaGate arenaId="spiritwood" />
         <Enemies />
       </group>
       <Player />

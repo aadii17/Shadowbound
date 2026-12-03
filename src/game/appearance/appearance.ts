@@ -4,7 +4,7 @@
 
 export const APPEARANCE_VERSION = 1
 
-export type HairStyle = 'tousled' | 'swept' | 'spiky' | 'long' | 'bob'
+export type HairStyle = 'tousled' | 'swept' | 'spiky' | 'long' | 'bob' | 'tied'
 export type EyeShape = 'sharp' | 'round' | 'narrow'
 export type Brows = 'angled' | 'straight' | 'soft'
 export type Mark = 'none' | 'mole' | 'markings' | 'scar'
@@ -23,7 +23,7 @@ export interface Appearance {
   eyes: { shape: EyeShape; iris: string; highlight: Highlight; glow: boolean }
   /** overlay = colour of the haori / armour layer (defaults to the coat) */
   outfit: { style: OutfitStyle; coat: string; overlay?: string; trim: string; pants: string; boots: string; gloves: string }
-  accessories: { earCuff: boolean; mask: boolean; ornament: boolean; foxEars: boolean; charm: boolean; back: BackItem }
+  accessories: { earCuff: boolean; mask: boolean; ornament: boolean; foxEars: boolean; tail?: boolean; charm: boolean; back: BackItem }
   aura: { color: string; fx: AuraFx }
 }
 
@@ -97,7 +97,7 @@ export const PRESETS: Record<string, { label: string; patch: Partial<Appearance>
 
 export const OPTIONS = {
   build: ['slim', 'standard', 'broad'] as Build[],
-  hairStyle: ['tousled', 'swept', 'spiky', 'long', 'bob'] as HairStyle[],
+  hairStyle: ['tousled', 'swept', 'spiky', 'long', 'bob', 'tied'] as HairStyle[],
   eyeShape: ['sharp', 'round', 'narrow'] as EyeShape[],
   brows: ['angled', 'straight', 'soft'] as Brows[],
   mark: ['none', 'mole', 'markings', 'scar'] as Mark[],
@@ -145,6 +145,7 @@ export function sanitizeAppearance(raw: unknown): Appearance {
       mask: !!r.accessories?.mask,
       ornament: !!r.accessories?.ornament,
       foxEars: !!r.accessories?.foxEars,
+      tail: !!r.accessories?.tail,
       charm: r.accessories?.charm ?? d.accessories.charm,
       back: pick(r.accessories?.back, OPTIONS.back, d.accessories.back),
     },
