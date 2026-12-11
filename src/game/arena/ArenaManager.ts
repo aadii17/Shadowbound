@@ -7,7 +7,7 @@ import { useGame } from '../store'
 import { space } from '../space'
 import { input } from '../input'
 import { playMusic, sfx } from '../audio'
-import { clearFx } from '../fx'
+import { clearFx, burst } from '../fx'
 import { placePlayer } from '../systems/player'
 import { resetPlayerState } from '../flow'
 import { registerHittable, combatMessage } from '../combat/targets'
@@ -18,11 +18,13 @@ import { ARENAS, toArena, type ArenaDef } from './arena.config'
 import { SHRINE, type ArenaLayout } from './shrine.layout'
 import { GARDEN } from './garden.layout'
 import { SPIRITWOOD } from './spiritwood.layout'
+import { CITADEL, type CoverPiece } from './citadel.layout'
 import { BossStateMachine, createBoss, type BossArena, type BossEntity, type Shade } from '../boss/BossStateMachine'
 import { updateTelegraphs, clearTelegraphs } from '../boss/telegraphs'
 import { REN_BOSS } from '../boss/configs/ren'
 import { KUROHANA_BOSS } from '../boss/configs/kurohana'
 import { KIRIKO_BOSS } from '../boss/configs/kiriko'
+import { KAZUKI_BOSS } from '../boss/configs/kazuki'
 import { unlockAbility } from '../progression/LoadoutManager'
 import { resetAbilities } from '../abilities/AbilityManager'
 
@@ -31,8 +33,8 @@ type Any = any
 
 export type ArenaPhase = 'idle' | 'loading' | 'intro' | 'countdown' | 'fight' | 'victory' | 'defeat'
 
-const BOSSES = { ren: REN_BOSS, kurohana: KUROHANA_BOSS, kiriko: KIRIKO_BOSS }
-export const LAYOUTS: Record<string, ArenaLayout> = { shrine: SHRINE, garden: GARDEN, spiritwood: SPIRITWOOD }
+const BOSSES = { ren: REN_BOSS, kurohana: KUROHANA_BOSS, kiriko: KIRIKO_BOSS, kazuki: KAZUKI_BOSS }
+export const LAYOUTS: Record<string, ArenaLayout> = { shrine: SHRINE, garden: GARDEN, spiritwood: SPIRITWOOD, citadel: CITADEL }
 
 /** live mood values the arena component reads (phase / ultimate lighting) */
 export const arenaMood = { dusk: 0, eclipseReady: 0, eclipse: 0 }
@@ -51,6 +53,9 @@ export const arena = {
   shadeReg: new Map<number, () => void>(),
   hudT: 0,
   lineT: 0,
+  /** destructible cover for this attempt (rebuilt on retry); coverVer bumps when a piece breaks */
+  cover: [] as (CoverPiece & { id: number; broken: boolean })[],
+  coverVer: 0,
 }
 if (import.meta.env && import.meta.env.DEV) (window as Any).__arena = arena
 
@@ -72,6 +77,8 @@ function makeBossArena(def: ArenaDef): BossArena {
     radius: def.radius,
     groundY: o.y,
     safeZones: safe,
+    // shadow pockets (local coords) for arena-specific mechanics (Silent Dusk seals)
+    ...({ pockets: (L as Any).pockets || [] } as Any),
     surfaceY(x, z, fromY) {
       const phys = G.phys as Any
       if (!phys.world) return o.y
@@ -129,6 +136,28 @@ function makeBossArena(def: ArenaDef): BossArena {
       }
       return best
     },
+    breakAt(p, r, dmg = 1) {
+      let broke = false
+      for (const c of arena.cover) {
+        if (c.broken) continue
+        const dx = o.x + c.pos[0] - p.x
+        const dz = o.z + c.pos[2] - p.z
+        const reach = r + Math.max(c.size[0], c.size[2]) / 2
+        if (dx * dx + dz * dz > reach * reach || p.y > o.y + c.size[1] + 1.5) continue
+        c.hp -= dmg
+        _w.set(o.x + c.pos[0], o.y + c.pos[1], o.z + c.pos[2])
+        burst(_w, { count: 10, color: '#4a4452', color2: '#d6455a', speed: 4, life: 0.5, size: 0.16, grav: 9 })
+        if (c.hp <= 0) {
+          c.broken = true
+          broke = true
+          burst(_w, { count: 26, color: '#5a5462', color2: '#8a3a4a', speed: 7, life: 0.9, size: 0.22, grav: 12, upBias: 0.6 })
+          vfx.shockwave(_w.setY(o.y + 0.05), _v.set(0, 1, 0), 2.6, '#d6455a', 0.35)
+          sfx('shieldBreak', 0.5, 1.4)
+        }
+      }
+      if (broke) arena.coverVer++
+      return broke
+    },
     setMood(name, k) {
       if (name === 'dusk') arenaMood.dusk = k
       else if (name === 'eclipse-ready') arenaMood.eclipseReady = k
@@ -171,6 +200,11 @@ function syncStore(force = false) {
 
 function spawnBoss() {
   const def = arena.def!
+  if (arena.boss) arena.boss.cfg.dispose?.(arena.boss)
+  // destructible cover comes back every attempt
+  const L = LAYOUTS[def.layout] as Any
+  arena.cover = (L.destructible || []).map((c: CoverPiece, i: number) => ({ ...c, pos: [...c.pos] as CoverPiece['pos'], id: i, broken: false }))
+  arena.coverVer++
   for (const u of arena.unregister) u()
   arena.unregister = []
   for (const u of arena.shadeReg.values()) u()
@@ -313,6 +347,8 @@ export function exitArena() {
     G.cam.pitch = r.pitch
   }
   ;(G as Any).arenaBoss = null
+  if (arena.boss) arena.boss.cfg.dispose?.(arena.boss)
+  arena.cover = []
   arena.def = null
   arena.boss = null
   arena.sm = null

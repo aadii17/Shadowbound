@@ -25,6 +25,8 @@ export const abilityState = {
   /** curved dash in progress (Foxfire Dash) */
   dash: null as null | { from: THREE.Vector3; ctrl: THREE.Vector3; to: THREE.Vector3; t: number; dur: number },
   cast: null as null | { def: AbilityDef; t: number; fired: boolean; dir: THREE.Vector3 },
+  /** Umbral Arms combo in progress (the ShadowArms visual reads on / swing / side) */
+  arms: null as null | { def: AbilityDef; t: number; i: number; on: number; swing: number; side: number },
 }
 if (import.meta.env && import.meta.env.DEV) (window as Any).__abilities = abilityState
 
@@ -228,6 +230,12 @@ function fire(def: AbilityDef, dir: THREE.Vector3) {
       sfx('spore', 0.6, 0.8)
       break
     }
+    case 'umbral_arms': {
+      abilityState.arms = { def, t: 0, i: 0, on: 0, swing: 0, side: 1 }
+      sfx('tkGrab', 0.5, 0.7)
+      burst(_v.copy(p.pos), { count: 16, color: '#160c20', color2: def.color, speed: 3, life: 0.5, size: 0.18, grav: -1 })
+      break
+    }
     case 'shadow_step': {
       const phys = G.phys as Any
       const dist = def.range
@@ -272,6 +280,7 @@ export function updateAbilities(dt: number) {
     if (Math.random() < 0.8) burst(_v.copy(p.pos), { count: 2, color: '#9fd8ff', color2: '#ffffff', speed: 1, life: 0.35, size: 0.12, grav: 0 })
     if (k >= 1) abilityState.dash = null
   }
+  updateArms(dt)
   const c = abilityState.cast
   if (!c) return
   if (p.dead || p.hurtT > 0) {
@@ -289,7 +298,77 @@ export function updateAbilities(dt: number) {
   if (f >= c.def.startup + c.def.active + c.def.recovery) abilityState.cast = null
 }
 
+/** one swing of the Umbral Arms combo (two cone swipes, then an area slam) */
+function armsHit(def: AbilityDef, n: number) {
+  const p = G.player as Any
+  getUp(p.pos, _up)
+  const slam = n === 2
+  const P = def.params || {}
+  const center = slam ? _c.copy(p.pos).addScaledVector(p.facing, P.slamReach ?? 2.2) : _c.copy(p.pos)
+  const reach = slam ? (P.slamRadius ?? 3.2) : def.range
+  const cosArc = Math.cos(THREE.MathUtils.degToRad((P.arc ?? 150) / 2))
+  const atk = asAttack(def, {
+    damage: Math.round(def.damage * (slam ? (P.slamMul ?? 1.8) : 1)),
+    posture: slam ? def.posture * 2 : def.posture,
+    reaction: slam ? 'stagger' : 'flinch',
+    knockback: slam ? (P.knockback ?? 9) : 3,
+    hitstop: slam ? 0.1 : 0.06,
+    kind: slam ? 'slam' : 'heavy',
+  })
+  const hitPos = new THREE.Vector3()
+  for (const h of hittables(_list)) {
+    h.center(hitPos)
+    _w.copy(hitPos).sub(center)
+    const d = _w.length()
+    if (d > reach + h.radius) continue
+    if (!slam && d > 0.6 && _w.normalize().dot(p.facing) < cosArc) continue
+    resolveHit(h, atk, ctx(), hitPos.clone().lerp(center, 0.3))
+  }
+  if (slam) {
+    vfx.shockwave(_v.copy(center).addScaledVector(_up, -0.8), _up, reach * 1.2, def.color, 0.45)
+    burst(_v.copy(center), { count: 22, color: '#160c20', color2: def.color, speed: 6, life: 0.6, size: 0.2, grav: 4 })
+    cameraFx.shake(0.35)
+    cameraFx.impact(0.4)
+    sfx('slam', 0.6, 0.9)
+  } else {
+    vfx.spark(_v.copy(p.pos).addScaledVector(p.facing, 1.6), 0.9, def.color)
+    sfxVar('swingHeavy', 0.55, 0.15)
+    cameraFx.shake(0.15)
+  }
+}
+
+function updateArms(dt: number) {
+  const a = abilityState.arms
+  if (!a) return
+  const p = G.player as Any
+  a.t += dt
+  const P = a.def.params || {}
+  const times = [0, P.hit2 ?? 0.3, P.hit3 ?? 0.68]
+  a.on = Math.min(1, a.on + dt * 8)
+  if (p.dead) a.i = 99
+  const next = times[a.i]
+  if (next !== undefined) {
+    // aim each swing at the lock-on target if there is one
+    if (lock.target) {
+      _w.copy(lock.raw).sub(p.pos)
+      projectTangent(_w, p.up)
+      if (_w.lengthSq() > 1e-4) p.facing.copy(_w.normalize())
+    }
+    a.side = a.i % 2 ? -1 : 1
+    a.swing = THREE.MathUtils.clamp(1 - (next - a.t) / 0.2, 0, 1)
+    if (a.t >= next) {
+      armsHit(a.def, a.i)
+      a.i++
+    }
+  } else {
+    a.swing = 1
+    a.on -= dt * 4
+    if (a.on <= 0) abilityState.arms = null
+  }
+}
+
 export function resetAbilities() {
+  abilityState.arms = null
   abilityState.dash = null
   abilityState.cooldowns = {}
   abilityState.cast = null

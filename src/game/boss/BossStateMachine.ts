@@ -38,6 +38,8 @@ export interface BossArena {
   groundY: number
   /** 0..1 darkness for the ultimate / phase moods */
   setMood(name: string, k: number): void
+  /** damage destructible cover within r of p; true if any piece broke */
+  breakAt?(p: THREE.Vector3, r: number, dmg?: number): boolean
 }
 
 export interface BossMove {
@@ -95,6 +97,8 @@ export interface BossConfig {
   /** called every frame with the api (pattern reading, ambient fx) */
   observe?(api: BossApi, dt: number): void
   onPhase?(api: BossApi, phase: number): void
+  /** release anything the boss registered (seals, targets) when it is replaced or the arena closes */
+  dispose?(boss: BossEntity): void
 }
 
 export interface Hazard {
@@ -128,7 +132,11 @@ export interface BossShot {
   homing?: number
   /** hang in place this long before flying (orbs gathering) */
   delay?: number
-  kind?: 'petal' | 'orb' | 'fox'
+  kind?: 'petal' | 'orb' | 'fox' | 'crescent'
+  /** passes through static geometry (crescent constructs carve through cover) */
+  pierce?: boolean
+  /** called every flying frame */
+  onStep?: (api: BossApi, s: BossShot) => void
 }
 
 export interface Shade {
@@ -211,7 +219,7 @@ export interface BossApi {
   spawnShade(pos: THREE.Vector3, delay: number, kind?: 'lunge' | 'decoy'): Shade
   /** persistent ground hazard; onTick runs every 	ick s while the player stands inside */
   hazard(kind: 'line' | 'circle', pos: THREE.Vector3, opts: { dir?: THREE.Vector3; length?: number; width?: number; radius?: number; dur: number; tick?: number; color?: THREE.ColorRepresentation; onTick?: (api: BossApi) => void }): Hazard
-  shoot(from: THREE.Vector3, vel: THREE.Vector3, opts?: { radius?: number; dmg?: number; life?: number; color?: THREE.ColorRepresentation; onHit?: (api: BossApi) => void; homing?: number; delay?: number; kind?: 'petal' | 'orb' | 'fox' }): BossShot
+  shoot(from: THREE.Vector3, vel: THREE.Vector3, opts?: { radius?: number; dmg?: number; life?: number; color?: THREE.ColorRepresentation; onHit?: (api: BossApi) => void; homing?: number; delay?: number; kind?: 'petal' | 'orb' | 'fox' | 'crescent'; pierce?: boolean; onStep?: (api: BossApi, s: BossShot) => void }): BossShot
   say(line: string): void
   phaseScale(a: number, b: number, c: number): number
 }
@@ -353,7 +361,7 @@ export class BossStateMachine {
         return h
       },
       shoot(from, vel, o = {}) {
-        const s: BossShot = { pos: from.clone(), prev: from.clone(), vel: vel.clone(), radius: o.radius ?? 0.35, dmg: o.dmg ?? 6, life: o.life ?? 3, color: new THREE.Color(o.color ?? '#c8a8ff'), onHit: o.onHit, done: false, homing: o.homing, delay: o.delay, kind: o.kind ?? 'petal' }
+        const s: BossShot = { pos: from.clone(), prev: from.clone(), vel: vel.clone(), radius: o.radius ?? 0.35, dmg: o.dmg ?? 6, life: o.life ?? 3, color: new THREE.Color(o.color ?? '#c8a8ff'), onHit: o.onHit, done: false, homing: o.homing, delay: o.delay, kind: o.kind ?? 'petal', pierce: o.pierce, onStep: o.onStep }
         b.shots.push(s)
         return s
       },
@@ -691,12 +699,13 @@ export class BossStateMachine {
       }
       s.pos.addScaledVector(s.vel, dt)
       s.life -= dt
+      s.onStep?.(this.api, s)
       _v.copy(p.pos).sub(s.pos)
       if (_v.length() < s.radius + 0.55) {
         s.done = true
         if (damagePlayer(s.dmg, s.prev, 3, this.source)) s.onHit?.(this.api)
         burst(s.pos, { count: 8, color: '#' + s.color.getHexString(), color2: '#ffffff', speed: 3, life: 0.3, size: 0.1 })
-      } else if (s.life <= 0 || this.arena.blocked(s.prev, s.pos)) {
+      } else if (s.life <= 0 || (!s.pierce && this.arena.blocked(s.prev, s.pos))) {
         s.done = true
         burst(s.pos, { count: 5, color: '#' + s.color.getHexString(), speed: 2, life: 0.25, size: 0.08 })
       }

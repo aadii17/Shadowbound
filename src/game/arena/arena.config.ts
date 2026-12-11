@@ -17,7 +17,7 @@ export interface ArenaDef {
   bossSpawn: [number, number, number]
   mood: { fog: string; fogNear: number; fogFar: number; background: string }
   /** layout table key (arena/*.layout.ts) */
-  layout: 'shrine' | 'garden' | 'spiritwood'
+  layout: 'shrine' | 'garden' | 'spiritwood' | 'citadel'
   /** ability unlocked on victory (abilities.config.ts) */
   reward: string
   /** world entrance: placed on a ring around this site */
@@ -69,6 +69,20 @@ export const ARENAS: Record<string, ArenaDef> = {
     reward: 'foxfire_dash',
     gate: { site: 'mirrors', color: '#ff6b4a', ring: [13, 15, 17] },
   },
+  citadel: {
+    id: 'citadel',
+    name: 'Umbral Citadel',
+    boss: 'kazuki',
+    origin: new THREE.Vector3(0, 6000, 0),
+    radius: 33,
+    ceiling: 45,
+    playerSpawn: [0, 1.2, 22],
+    bossSpawn: [0, 0, 5],
+    // low red-violet key, deep blacks, embers (brief §8)
+    mood: { fog: '#1a0f18', fogNear: 14, fogFar: 80, background: '#08050a' },
+    layout: 'citadel',
+    reward: 'umbral_arms',
+    gate: { site: 'gate', color: '#d6455a', ring: [15, 17, 19.5] },
+  },
 }
-
 export const toArena = (def: ArenaDef, x: number, y: number, z: number, out = new THREE.Vector3()) => out.set(def.origin.x + x, def.origin.y + y, def.origin.z + z)

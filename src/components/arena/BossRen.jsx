@@ -16,6 +16,8 @@ import { SlashTrail } from '../fx/CombatVfx'
 import { applyAppearance } from '../actors/appearanceRig'
 import { KUROHANA_LOOK } from '../../game/boss/configs/kurohana'
 import { KIRIKO_LOOK } from '../../game/boss/configs/kiriko'
+import { KAZUKI_LOOK } from '../../game/boss/configs/kazuki'
+import { BossArms } from '../fx/ShadowArms'
 import { addOutlines } from '../../game/render/outline'
 import { SpiritFox } from './SpiritFox'
 
@@ -26,6 +28,8 @@ export const BOSS_VISUALS = {
   kurohana: { url: '/models/ren.glb?boss=kurohana', look: KUROHANA_LOOK, shade: 'mirror', trail: '#b89cff', sword: false },
   // the real Kiriko carries a faint red rim light; her decoys don't (works at every quality tier)
   kiriko: { url: '/models/ren.glb?boss=kiriko', look: KIRIKO_LOOK, shade: 'mirror', trail: '#ba5dff', sword: false, rim: '#ff4a5a', fox: true },
+  // Veil Step afterimages are ghosts; his Umbral Arms construct rises over his shoulders
+  kazuki: { url: '/models/ren.glb?boss=kazuki', look: KAZUKI_LOOK, shade: 'ghost', trail: '#d6455a', sword: false, arms: true },
 }
 export const BOSS_MODEL_URL = BOSS_VISUALS.ren.url
 const UP = new THREE.Vector3(0, 1, 0)
@@ -136,6 +140,7 @@ export default function BossRen({ boss = 'ren' }) {
         <primitive key={i} object={s.scene} />
       ))}
       {vis.fox && <SpiritFox />}
+      {vis.arms && <BossArms />}
       {vis.sword && <SlashTrail active={swinging} base={props.bladeBase} tip={props.bladeTip} color={vis.trail} />}
     </>
   )

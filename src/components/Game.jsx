@@ -24,6 +24,7 @@ import { updateArena } from '../game/arena/ArenaManager'
 import LockDummy, { DUMMY_ENABLED } from './debug/LockDummy'
 import TrainingDummy, { TRAINING_ENABLED } from './debug/TrainingDummy'
 import { HitboxDebug, Bolts } from './debug/CombatDebug'
+import { PlayerArms } from './fx/ShadowArms'
 
 function GameLoop() {
   const { world, rapier } = useRapier()
@@ -150,6 +151,7 @@ export default function Game() {
             <HitboxDebug />
             <Bolts />
             <PlayerTrail />
+            <PlayerArms />
             <HitSparks />
             <Shockwaves />
           </Physics>

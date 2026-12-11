@@ -8,6 +8,7 @@ import { hideFromOverride } from '../fx/CombatVfx'
 
 const HAZ_POOL = 12
 const SHOT_POOL = 48
+const CRES_POOL = 8
 
 const hazFrag = /* glsl */ `
   uniform vec3 uColor; uniform float uTime; uniform float uKind; uniform float uFade;
@@ -89,8 +90,12 @@ export function Shots() {
     const geo = new THREE.IcosahedronGeometry(1, 0)
     geo.scale(1, 0.35, 1.6)
     const ball = new THREE.SphereGeometry(1, 12, 10)
-    return Array.from({ length: SHOT_POOL * 2 }, (_, i) => {
-      const m = new THREE.Mesh(i < SHOT_POOL ? geo : ball, new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }))
+    // crescent construct: a flat half-ring facing its travel direction
+    const cres = new THREE.TorusGeometry(1, 0.16, 6, 22, Math.PI)
+    cres.rotateX(Math.PI / 2)
+    cres.scale(1, 0.6, 1)
+    return Array.from({ length: SHOT_POOL * 2 + CRES_POOL }, (_, i) => {
+      const m = new THREE.Mesh(i < SHOT_POOL ? geo : i < SHOT_POOL * 2 ? ball : cres, new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false, side: THREE.DoubleSide }))
       m.visible = false
       m.frustumCulled = false
       return m
@@ -106,7 +111,19 @@ export function Shots() {
     const list = arena.boss?.shots || []
     let i = 0
     let j = SHOT_POOL
+    let c = SHOT_POOL * 2
     for (const s of list) {
+      if (s.kind === 'crescent') {
+        if (c >= SHOT_POOL * 2 + CRES_POOL) continue
+        const m = meshes[c++]
+        // hidden while the telegraph is up
+        m.visible = !(s.delay > 0)
+        m.position.copy(s.pos)
+        m.quaternion.setFromUnitVectors(z, d.copy(s.vel).normalize())
+        m.scale.setScalar(s.radius * (1 + Math.sin(state.clock.elapsedTime * 30) * 0.05))
+        m.material.color.copy(s.color).multiplyScalar(2.2)
+        continue
+      }
       const round = s.kind === 'orb' || s.kind === 'fox'
       if (round ? j >= SHOT_POOL * 2 : i >= SHOT_POOL) continue
       const m = meshes[round ? j++ : i++]
@@ -123,6 +140,7 @@ export function Shots() {
     }
     for (; i < SHOT_POOL; i++) meshes[i].visible = false
     for (; j < SHOT_POOL * 2; j++) meshes[j].visible = false
+    for (; c < SHOT_POOL * 2 + CRES_POOL; c++) meshes[c].visible = false
   })
   return <group ref={group} />
 }

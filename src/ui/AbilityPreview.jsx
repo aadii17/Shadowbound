@@ -61,7 +61,13 @@ export function AbilityIcon({ id, size = 34, locked = false }) {
             <circle cx="9" cy="29" r="3.2" fill={c} opacity="0.7" />
           </>
         )}
-        {!['pulse', 'bolt', 'ward', 'step', 'bind', 'fox'].includes(k) && (
+        {k === 'arms' && (
+          <>
+            <path d="M8 30 C9 20 12 14 17 10 M32 30 C31 20 28 14 23 10" />
+            <path d="M15 9 L13 5 M17 10 L17 5 M19 10 L21 6 M25 9 L27 5 M23 10 L23 5 M21 10 L19 6" />
+            <circle cx="20" cy="27" r="3" fill={c} />
+          </>
+        )}
           <>
             <circle cx="20" cy="20" r="9" />
             <path d="M20 13 V27 M13 20 H27" opacity="0.6" />
@@ -214,8 +220,44 @@ function drawPreview(g, id, t, w, h) {
         g.fill()
       }
     }
-  } else if (a?.icon === 'fox') {
-    // curved dash left → right, an orb left behind drifts to the target
+  } else if (a?.icon === 'arms') {
+    // two shadow arms swipe, swipe, then slam in front
+    const x = w * 0.35
+    figure(g, x, gy, s, 1, body)
+    const hit = k < 0.25 ? 0 : k < 0.5 ? 1 : 2
+    const sw = hit === 2 ? Math.min(1, (k - 0.5) / 0.12) : ((k % 0.25) / 0.25)
+    g.strokeStyle = '#1c1026'
+    g.lineWidth = 8 * s
+    g.lineCap = 'round'
+    for (const side of [-1, 1]) {
+      const active = hit === 2 || (hit === 0 ? side === 1 : side === -1)
+      const ang = active ? -1.2 + sw * 1.9 : -1.1
+      const sx = x + side * 9 * s
+      const sy = gy - 30 * s
+      const ex = sx + Math.cos(ang) * 36 * s
+      const ey = sy + Math.sin(ang) * 36 * s
+      g.beginPath()
+      g.moveTo(sx, sy)
+      g.quadraticCurveTo(sx + 10 * s, sy - 18 * s, ex, ey)
+      g.stroke()
+      g.strokeStyle = col
+      g.lineWidth = 2 * s
+      g.stroke()
+      g.strokeStyle = '#1c1026'
+      g.lineWidth = 8 * s
+    }
+    const tx = w * 0.78
+    figure(g, tx, gy, s * 0.85, 0.6, sw > 0.85 ? '#ffffff' : '#7a6f9a')
+    if (hit === 2 && sw >= 1) {
+      g.strokeStyle = col
+      g.globalAlpha = Math.max(0, 1 - (k - 0.62) * 3)
+      g.lineWidth = 3 * s
+      g.beginPath()
+      g.ellipse(tx - 8 * s, gy + 10 * s, 40 * s * (k - 0.5) * 3, 8 * s, 0, 0, Math.PI * 2)
+      g.stroke()
+      g.globalAlpha = 1
+    }
+  } else if (a?.icon === 'fox') {    // curved dash left → right, an orb left behind drifts to the target
     const x0 = w * 0.18
     const x1 = w * 0.62
     const k2 = Math.min(1, k / 0.25)
